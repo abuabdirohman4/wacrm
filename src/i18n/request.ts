@@ -1,6 +1,6 @@
 import { getRequestConfig } from 'next-intl/server';
 
-const SUPPORTED_LOCALES = ['en', 'pt', 'es', 'ko'] as const;
+const SUPPORTED_LOCALES = ['en', 'pt', 'es', 'ko', 'id'] as const;
 
 export default getRequestConfig(async () => {
   // Keep the runtime locale in sync with the build-time catalogue alias.
@@ -11,7 +11,7 @@ export default getRequestConfig(async () => {
     requestedLocale ?? ''
   )
     ? (requestedLocale as (typeof SUPPORTED_LOCALES)[number])
-    : 'en';
+    : 'id';
 
   let messages;
   try {

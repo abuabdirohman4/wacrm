@@ -1,0 +1,5 @@
+# Server lokal wacrm lewat mprocs (aturan: semua server lewat mprocs, tanpa autostart).
+procs:
+  web:
+    cmd: ["npm", "run", "dev", "--", "-p", "3010"]
+    autostart: false

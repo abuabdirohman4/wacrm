@@ -63,9 +63,9 @@ const SECURITY_HEADERS = [
   },
 ] as const;
 
-const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP_LOCALE ?? "")
+const APP_LOCALE = ["en", "pt", "es", "ko", "id"].includes(process.env.NEXT_PUBLIC_APP_LOCALE ?? "")
   ? (process.env.NEXT_PUBLIC_APP_LOCALE as string)
-  : "en";
+  : "id";
 
 const nextConfig: NextConfig = {
   turbopack: {
