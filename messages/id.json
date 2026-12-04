@@ -17,7 +17,7 @@
     "linkInvalid": "Tautan tersebut tidak dapat digunakan untuk masuk. Jika Anda sedang mengonfirmasi email, kemungkinan email Anda sudah terverifikasi — silakan langsung masuk di bawah ini. Untuk mengatur ulang kata sandi, minta tautan baru dan buka di browser yang sama dengan tempat Anda memintanya."
   },
   "Sidebar": {
-    "title": "Templat CRM untuk WhatsApp",
+    "title": "Better CRM",
     "primaryNav": "Utama",
     "dashboard": "Dasbor",
     "inbox": "Kotak Masuk",
@@ -1676,7 +1676,7 @@
       "done": "Selesai",
       "dialogTitle": "Undang rekan tim",
       "networkError": "Tidak dapat terhubung ke server. Coba lagi?",
-      "fallbackAccountName": "akun wacrm kami",
+      "fallbackAccountName": "akun Better CRM kami",
       "dialogDesc": "Buat tautan undangan sekali pakai. Bagikan melalui WhatsApp, Slack, atau saluran apa pun yang Anda suka — tanpa perlu layanan email.",
       "roleLabel": "Peran",
       "validForLabel": "Tautan berlaku selama",
@@ -1693,7 +1693,7 @@
       "labelTooLong": "Label maksimal {max} karakter",
       "copied": "Tautan undangan disalin",
       "clipboardBlocked": "Papan klip diblokir — salin tautan secara manual",
-      "whatsappMessage": "Bergabunglah dengan {accountName} di wacrm menggunakan tautan ini (berlaku selama {expiresInDays} hari): {url}",
+      "whatsappMessage": "Bergabunglah dengan {accountName} di Better CRM menggunakan tautan ini (berlaku selama {expiresInDays} hari): {url}",
       "createFailed": "Gagal membuat undangan"
     },
     "tagsAndFields": {
@@ -1814,8 +1814,8 @@
       "saveResubmit": "Simpan & Kirim Ulang",
       "submitApproval": "Kirim untuk Persetujuan",
       "deleteDialogTitle": "Hapus templat?",
-      "deleteMetaDesc": "\"{name}\" akan dihapus dari Meta dan dari wacrm. Siaran aktif yang menggunakan templat ini akan mulai gagal pada pengiriman berikutnya. Tindakan ini tidak dapat dibatalkan.",
-      "deleteLocalDesc": "\"{name}\" akan dihapus dari wacrm. Templat ini belum pernah dikirim ke Meta, jadi tidak perlu pembersihan jarak jauh.",
+      "deleteMetaDesc": "\"{name}\" akan dihapus dari Meta dan dari Better CRM. Siaran aktif yang menggunakan templat ini akan mulai gagal pada pengiriman berikutnya. Tindakan ini tidak dapat dibatalkan.",
+      "deleteLocalDesc": "\"{name}\" akan dihapus dari Better CRM. Templat ini belum pernah dikirim ke Meta, jadi tidak perlu pembersihan jarak jauh.",
       "deleting": "Menghapus…",
       "delete": "Hapus",
       "toastLoadFailed": "Gagal memuat templat",
@@ -1867,7 +1867,7 @@
       "notConnected": "Belum Terhubung",
       "connectedDesc": "Token akses Anda telah terautentikasi dengan Meta. Lihat status pendaftaran di bawah untuk memastikan apakah webhook benar-benar terhubung.",
       "notConnectedDesc": "Atur kredensial Meta API Anda di bawah ini untuk menghubungkan akun WhatsApp Business Anda.",
-      "registered": "Terdaftar — Meta akan mengirimkan event ke wacrm",
+      "registered": "Terdaftar — Meta akan mengirimkan event ke Better CRM",
       "notRegistered": "Belum terdaftar — Meta tidak akan mengirimkan event",
       "verifyWithMeta": "Verifikasi dengan Meta",
       "subscribedSince": "Berlangganan sejak {date}. Klik Verifikasi dengan Meta jika event berhenti masuk.",
@@ -1892,7 +1892,7 @@
       "twoStepPin": "PIN verifikasi dua langkah",
       "optional": "(opsional)",
       "pinPlaceholder": "PIN 6 digit dari Meta WhatsApp Manager",
-      "pinHint": "Hanya diperlukan untuk menghubungkan pesan masuk pada nomor produksi. Atur di Meta Business Manager → WhatsApp Accounts → Phone Numbers → Two-step verification, lalu tempel di sini agar wacrm dapat mendaftarkan nomor tersebut — jika tidak, Meta akan mengarahkan event masuk ke aplikasi mana pun yang terakhir mengklaimnya (masalah yang sering terjadi pada nomor kedua dalam satu WABA bersama). Nomor uji coba Meta tidak memiliki PIN dan sudah terdaftar sebelumnya — biarkan kosong untuk nomor tersebut. Membiarkannya kosong juga tidak akan mengubah pendaftaran yang sudah ada.",
+      "pinHint": "Hanya diperlukan untuk menghubungkan pesan masuk pada nomor produksi. Atur di Meta Business Manager → WhatsApp Accounts → Phone Numbers → Two-step verification, lalu tempel di sini agar Better CRM dapat mendaftarkan nomor tersebut — jika tidak, Meta akan mengarahkan event masuk ke aplikasi mana pun yang terakhir mengklaimnya (masalah yang sering terjadi pada nomor kedua dalam satu WABA bersama). Nomor uji coba Meta tidak memiliki PIN dan sudah terdaftar sebelumnya — biarkan kosong untuk nomor tersebut. Membiarkannya kosong juga tidak akan mengubah pendaftaran yang sudah ada.",
       "webhookTitle": "Konfigurasi Webhook",
       "webhookDesc": "Gunakan URL ini sebagai callback webhook Anda di Meta App Dashboard.",
       "webhookUrl": "URL Callback Webhook",
@@ -2166,7 +2166,7 @@
     },
     "aiConfig": {
       "title": "Pengaturan Agen",
-      "description": "Gunakan kunci API OpenAI, Anthropic, atau yang kompatibel dengan OpenAI milik Anda sendiri. wacrm menghubungi penyedia langsung dengan kunci Anda — tanpa biaya AI per pengguna, dan data Anda tetap menjadi milik Anda. Ini menggerakkan draf balasan AI di Kotak Masuk, bot balas otomatis, dan Playground.",
+      "description": "Gunakan kunci API OpenAI, Anthropic, atau yang kompatibel dengan OpenAI milik Anda sendiri. Better CRM menghubungi penyedia langsung dengan kunci Anda — tanpa biaya AI per pengguna, dan data Anda tetap menjadi milik Anda. Ini menggerakkan draf balasan AI di Kotak Masuk, bot balas otomatis, dan Playground.",
       "adminOnlyConfig": "Hanya admin dan pemilik yang dapat mengubah konfigurasi AI.",
       "loadFailed": "Gagal memuat konfigurasi AI",
       "providerAndKey": "Penyedia & kunci",
@@ -2269,7 +2269,7 @@
     "titleJoin": "Buat akun & bergabung",
     "title": "Buat akun",
     "descJoin": "Verifikasi email Anda, lalu terima undangan untuk bergabung dengan tim Anda.",
-    "desc": "Mulai menggunakan Templat CRM untuk WhatsApp",
+    "desc": "Mulai menggunakan Better CRM",
     "fullNameLabel": "Nama lengkap",
     "fullNamePlaceholder": "Budi Santoso",
     "emailLabel": "Email",
@@ -2461,7 +2461,7 @@
     "lastMessage": " Pesan terakhir pelanggan: “{message}”"
   },
   "Metadata": {
-    "description": "Templat CRM yang dapat di-hosting sendiri untuk WhatsApp."
+    "description": "CRM WhatsApp untuk tim CS."
   },
   "Currency": {
     "USD": "Dolar AS",
@@ -2926,7 +2926,7 @@
       "wabaIdDigits": "ID WhatsApp Business Account hanya boleh berisi angka — salin dari Meta → WhatsApp → API Setup.",
       "pinDigits": "PIN harus terdiri dari tepat 6 digit.",
       "validateFailed": "Gagal memvalidasi konfigurasi",
-      "numberLinkedElsewhere": "Nomor telepon WhatsApp ini sudah terhubung ke akun lain pada instans ini. Setiap nomor telepon hanya dapat dihubungkan ke satu pengguna wacrm.",
+      "numberLinkedElsewhere": "Nomor telepon WhatsApp ini sudah terhubung ke akun lain pada instans ini. Setiap nomor telepon hanya dapat dihubungkan ke satu pengguna Better CRM.",
       "encryptFailed": "Gagal mengenkripsi token. Pastikan ENCRYPTION_KEY adalah string heksadesimal 64 karakter yang valid di variabel lingkungan Anda.",
       "updateFailed": "Gagal memperbarui konfigurasi",
       "saveFailed": "Gagal menyimpan konfigurasi",
