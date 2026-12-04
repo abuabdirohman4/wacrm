@@ -10,7 +10,8 @@ import {
   DEFAULT_MODE,
   DEFAULT_THEME,
   MODE_STORAGE_KEY,
-  MODES,
+  DEFAULT_MODE_PREF,
+  MODE_PREFS,
   STORAGE_KEY,
   THEME_IDS,
 } from "@/lib/themes";
@@ -70,10 +71,13 @@ const THEME_BOOT_SCRIPT = `
     d.dataset.theme = THEMES.indexOf(savedTheme) !== -1 ? savedTheme : THEME_DEFAULT;
 
     var MODE_KEY = ${JSON.stringify(MODE_STORAGE_KEY)};
-    var MODE_DEFAULT = ${JSON.stringify(DEFAULT_MODE)};
-    var MODES = ${JSON.stringify(MODES)};
-    var savedMode = localStorage.getItem(MODE_KEY);
-    d.dataset.mode = MODES.indexOf(savedMode) !== -1 ? savedMode : MODE_DEFAULT;
+    var PREF_DEFAULT = ${JSON.stringify(DEFAULT_MODE_PREF)};
+    var PREFS = ${JSON.stringify(MODE_PREFS)};
+    var pref = localStorage.getItem(MODE_KEY);
+    if (PREFS.indexOf(pref) === -1) pref = PREF_DEFAULT;
+    d.dataset.mode = pref === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : pref;
   } catch (_e) {
     d.dataset.theme = ${JSON.stringify(DEFAULT_THEME)};
     d.dataset.mode = ${JSON.stringify(DEFAULT_MODE)};

@@ -43,7 +43,21 @@ export const MODES = ["light", "dark"] as const;
 
 export type Mode = (typeof MODES)[number];
 
-export const DEFAULT_MODE: Mode = "dark";
+export const DEFAULT_MODE: Mode = "light";
+
+/** What the user picked; "system" follows the OS light/dark setting. */
+export const MODE_PREFS = ["system", "light", "dark"] as const;
+
+export type ModePref = (typeof MODE_PREFS)[number];
+
+export const DEFAULT_MODE_PREF: ModePref = "light";
+
+export function isModePref(value: unknown): value is ModePref {
+  return (
+    typeof value === "string" &&
+    (MODE_PREFS as ReadonlyArray<string>).includes(value)
+  );
+}
 
 export const MODE_STORAGE_KEY = "wacrm.mode";
 

@@ -37,7 +37,7 @@ export function SettingsOverview({
 }) {
   const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
     useAuth();
-  const { mode, theme } = useTheme();
+  const { modePref, theme } = useTheme();
   const t = useTranslations('Settings.overview');
   const tRoles = useTranslations('Settings.roles');
   const tSections = useTranslations('Settings.sections');
@@ -213,7 +213,7 @@ export function SettingsOverview({
     {
       section: 'appearance',
       loading: false,
-      subtitle: t('appearance', { mode: tAppearance(`modes.${mode}`), theme: themeName }),
+      subtitle: t('appearance', { mode: tAppearance(`modes.${modePref}`), theme: themeName }),
     },
   ];
 

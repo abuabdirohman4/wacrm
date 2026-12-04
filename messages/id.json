@@ -2045,6 +2045,7 @@
       "useTheme": "Gunakan tema {name}",
       "themeId": "ID tema: {id}",
       "modes": {
+        "system": "Sistem",
         "light": "terang",
         "dark": "gelap"
       },

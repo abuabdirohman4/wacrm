@@ -11,12 +11,14 @@ import {
 
 import {
   DEFAULT_MODE,
+  DEFAULT_MODE_PREF,
   DEFAULT_THEME,
   MODE_STORAGE_KEY,
   STORAGE_KEY,
-  isMode,
+  isModePref,
   isThemeId,
   type Mode,
+  type ModePref,
   type ThemeId,
 } from "@/lib/themes";
 
@@ -40,10 +42,15 @@ import {
 interface ThemeContextValue {
   theme: ThemeId;
   setTheme: (next: ThemeId) => void;
+  /** Resolved light/dark actually shown. */
   mode: Mode;
-  setMode: (next: Mode) => void;
+  /** What the user picked (system / light / dark). */
+  modePref: ModePref;
+  setModePref: (next: ModePref) => void;
   toggleMode: () => void;
 }
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -63,22 +70,41 @@ function readInitialTheme(): ThemeId {
   return DEFAULT_THEME;
 }
 
-function readInitialMode(): Mode {
-  if (typeof window === "undefined") return DEFAULT_MODE;
-  const fromAttr = document.documentElement.dataset.mode;
-  if (isMode(fromAttr)) return fromAttr;
+function readInitialModePref(): ModePref {
+  if (typeof window === "undefined") return DEFAULT_MODE_PREF;
   try {
     const stored = localStorage.getItem(MODE_STORAGE_KEY);
-    if (isMode(stored)) return stored;
+    if (isModePref(stored)) return stored;
   } catch {
     // localStorage can throw in private-browsing / sandboxed contexts.
   }
-  return DEFAULT_MODE;
+  return DEFAULT_MODE_PREF;
+}
+
+function readSystemDark(): boolean {
+  return typeof window !== "undefined" && window.matchMedia(DARK_QUERY).matches;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
-  const [mode, setModeState] = useState<Mode>(readInitialMode);
+  const [modePref, setModePrefState] = useState<ModePref>(readInitialModePref);
+  const [systemDark, setSystemDark] = useState<boolean>(readSystemDark);
+  const mode: Mode =
+    modePref === "system" ? (systemDark ? "dark" : "light") : modePref;
+
+  useEffect(() => {
+    document.documentElement.dataset.mode = mode;
+  }, [mode]);
+
+  // Follow OS changes live while the user is on "system".
+  useEffect(() => {
+    if (modePref !== "system") return;
+    const mq = window.matchMedia(DARK_QUERY);
+    const onChange = () => setSystemDark(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [modePref]);
 
   const setTheme = useCallback((next: ThemeId) => {
     setThemeState(next);
@@ -93,11 +119,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setMode = useCallback((next: Mode) => {
-    setModeState(next);
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.mode = next;
-    }
+  const setModePref = useCallback((next: ModePref) => {
+    setModePrefState(next);
     try {
       localStorage.setItem(MODE_STORAGE_KEY, next);
     } catch {
@@ -106,8 +129,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleMode = useCallback(() => {
-    setMode(mode === "dark" ? "light" : "dark");
-  }, [mode, setMode]);
+    setModePref(mode === "dark" ? "light" : "dark");
+  }, [mode, setModePref]);
 
   // Sync from other tabs — change theme or mode in tab A, tab B
   // catches up without a refresh.
@@ -121,18 +144,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (e.key === MODE_STORAGE_KEY) {
-        if (isMode(e.newValue) && e.newValue !== mode) {
-          setModeState(e.newValue);
-          document.documentElement.dataset.mode = e.newValue;
-        }
+        if (isModePref(e.newValue)) setModePrefState(e.newValue);
       }
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [theme, mode]);
+  }, [theme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, mode, setMode, toggleMode }}>
+    <ThemeContext.Provider value={{ theme, setTheme, mode, modePref, setModePref, toggleMode }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -148,7 +168,8 @@ export function useTheme(): ThemeContextValue {
       theme: DEFAULT_THEME,
       setTheme: () => {},
       mode: DEFAULT_MODE,
-      setMode: () => {},
+      modePref: DEFAULT_MODE_PREF,
+      setModePref: () => {},
       toggleMode: () => {},
     };
   }

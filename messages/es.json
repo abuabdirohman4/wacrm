@@ -2045,6 +2045,7 @@
       "useTheme": "Usar el tema {name}",
       "themeId": "ID del tema: {id}",
       "modes": {
+        "system": "Sistema",
         "light": "claro",
         "dark": "oscuro"
       },
