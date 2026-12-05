@@ -216,8 +216,9 @@ contact in another account returns `404`.
 ### `GET /api/v1/conversations`
 
 List conversations, newest first. Scope: `conversations:read`.
-Paginated. Optional filters: `?status=` (`open` / `pending` / `closed`)
-and `?contact_id=`. Each conversation embeds its contact + tags.
+Paginated. Optional filters: `?status=` (`open` / `pending` / `closed`),
+`?contact_id=` and `?active_since=` (ISO 8601; only conversations with a
+message at or after that time). Each conversation embeds its contact + tags.
 
 ### `GET /api/v1/conversations/{id}`
 

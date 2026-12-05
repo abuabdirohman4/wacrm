@@ -9,6 +9,10 @@ function fakeSupabase() {
       mocks.eqCalls.push([column, value]);
       return builder;
     },
+    gte: (column: string, value: unknown) => {
+      mocks.eqCalls.push([column, value]);
+      return builder;
+    },
     or: () => builder,
     order: () => builder,
     limit: () => builder,
@@ -46,5 +50,16 @@ describe('GET /api/v1/conversations', () => {
     );
     expect(res.status).toBe(200);
     expect(mocks.eqCalls).toContainEqual(['contact_id', contactId]);
+  });
+
+  it('filters by active_since and rejects an invalid time', async () => {
+    const list = (v: string) =>
+      GET(new Request(`https://x.test/api/v1/conversations?active_since=${v}`));
+    expect((await list('kemarin')).status).toBe(400);
+    expect((await list('2026-12-05T07:00:00Z')).status).toBe(200);
+    expect(mocks.eqCalls).toContainEqual([
+      'last_message_at',
+      '2026-12-05T07:00:00.000Z',
+    ]);
   });
 });
