@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     afterCallbacks: [] as Array<() => unknown>,
     requireApiKey: vi.fn(),
     resolveConversationByPhone: vi.fn(),
+    resolveConversationByWaLid: vi.fn(),
     dispatchWebhookEvent: vi.fn(),
     queries: [] as RecordedQuery[],
     upsertRows: [{ id: 'msg-1' }] as Array<{ id: string }>,
@@ -86,6 +87,7 @@ vi.mock('@/lib/auth/api-context', () => ({
 
 vi.mock('@/lib/whatsapp/resolve-conversation', () => ({
   resolveConversationByPhone: mocks.resolveConversationByPhone,
+  resolveConversationByWaLid: mocks.resolveConversationByWaLid,
 }));
 
 vi.mock('@/lib/webhooks/deliver', () => ({
@@ -115,6 +117,14 @@ beforeEach(() => {
 
   mocks.resolveConversationByPhone.mockReset();
   mocks.resolveConversationByPhone.mockResolvedValue({
+    conversationId: 'cv1',
+    contactId: 'c1',
+    contactCreated: true,
+    conversationCreated: false,
+  });
+
+  mocks.resolveConversationByWaLid.mockReset();
+  mocks.resolveConversationByWaLid.mockResolvedValue({
     conversationId: 'cv1',
     contactId: 'c1',
     contactCreated: true,
@@ -337,5 +347,64 @@ describe('POST /api/v1/messages/ingest', () => {
     const json = await res.json();
     expect(json.error?.code).toBe('bad_request');
     expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByWaLid).not.toHaveBeenCalled();
+  });
+
+  it('records a message by wa_lid without phone (201) via resolveConversationByWaLid', async () => {
+    const res = await POST(
+      ingestRequest({
+        wa_lid: '123@lid',
+        name: 'Rina',
+        direction: 'in',
+        text: 'hai',
+        external_id: 'x1',
+      })
+    );
+
+    expect(res.status).toBe(201);
+    expect(mocks.resolveConversationByWaLid).toHaveBeenCalledWith(
+      mocks.supabase,
+      'account-1',
+      '123@lid',
+      null,
+      'Rina'
+    );
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when neither phone nor wa_lid is provided', async () => {
+    const res = await POST(
+      ingestRequest({
+        direction: 'in',
+        text: 'hai',
+        external_id: 'x1',
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toEqual({
+      code: 'bad_request',
+      message: "'phone' or 'wa_lid' is required",
+    });
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByWaLid).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when wa_lid contains spaces or disallowed characters', async () => {
+    const res = await POST(
+      ingestRequest({
+        wa_lid: 'ab cd',
+        direction: 'in',
+        text: 'hai',
+        external_id: 'x1',
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error?.code).toBe('bad_request');
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByWaLid).not.toHaveBeenCalled();
   });
 });

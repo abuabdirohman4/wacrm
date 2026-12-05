@@ -10,7 +10,8 @@
 //
 // Body:
 //   {
-//     "phone": "+6281234567890",            // required, E.164
+//     "phone": "+6281234567890",            // optional if wa_lid is provided, E.164
+//     "wa_lid": "123456789012345@lid",      // optional WhatsApp LID (phone or wa_lid required)
 //     "name": "Jane Doe",                   // optional, names a newly-created contact
 //     "direction": "in" | "out",            // required
 //     "text": "Hello!",                     // required, trimmed, 1..4096 chars
@@ -27,7 +28,10 @@ import { after } from 'next/server';
 
 import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
-import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation';
+import {
+  resolveConversationByPhone,
+  resolveConversationByWaLid,
+} from '@/lib/whatsapp/resolve-conversation';
 import { SendMessageError } from '@/lib/whatsapp/send-message';
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver';
 
@@ -43,9 +47,35 @@ export async function POST(request: Request) {
       return fail('bad_request', 'Request body must be a JSON object', 400);
     }
 
+    if (
+      body.phone !== undefined &&
+      body.phone !== null &&
+      typeof body.phone !== 'string'
+    ) {
+      return fail('bad_request', "'phone' must be a string", 400);
+    }
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
-    if (!phone) {
-      return fail('bad_request', "'phone' is required", 400);
+
+    if (
+      body.wa_lid !== undefined &&
+      body.wa_lid !== null &&
+      typeof body.wa_lid !== 'string'
+    ) {
+      return fail('bad_request', "'wa_lid' must be a string", 400);
+    }
+    const waLid = typeof body.wa_lid === 'string' ? body.wa_lid.trim() : '';
+    if (waLid) {
+      if (waLid.length > 40 || !/^[0-9A-Za-z@._:-]+$/.test(waLid)) {
+        return fail(
+          'bad_request',
+          "'wa_lid' must be at most 40 characters and contain only [0-9A-Za-z@._:-]",
+          400
+        );
+      }
+    }
+
+    if (!phone && !waLid) {
+      return fail('bad_request', "'phone' or 'wa_lid' is required", 400);
     }
 
     if (
@@ -110,13 +140,21 @@ export async function POST(request: Request) {
       sentAt = new Date(body.sent_at).toISOString();
     }
 
-    const resolved = await resolveConversationByPhone(
-      ctx.supabase,
-      ctx.accountId,
-      phone,
-      name ?? null,
-      { requireWhatsAppConfig: false }
-    );
+    const resolved = waLid
+      ? await resolveConversationByWaLid(
+          ctx.supabase,
+          ctx.accountId,
+          waLid,
+          phone || null,
+          name ?? null
+        )
+      : await resolveConversationByPhone(
+          ctx.supabase,
+          ctx.accountId,
+          phone,
+          name ?? null,
+          { requireWhatsAppConfig: false }
+        );
 
     const {
       conversationId: conversation_id,

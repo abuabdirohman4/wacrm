@@ -159,12 +159,146 @@ export async function resolveConversationByPhone(
 }
 
 /**
+ * Resolve or create the contact + conversation by WhatsApp Web LID
+ * (`wa_lid`, e.g. `123456789012345@lid`), falling back to `phone`
+ * backfill when unknown by LID or creating a phone-less contact when
+ * no phone is available yet.
+ */
+export async function resolveConversationByWaLid(
+  db: SupabaseClient,
+  accountId: string,
+  waLid: string,
+  phone?: string | null,
+  name?: string | null
+): Promise<ResolvedConversation> {
+  const { data: byLid, error: lidErr } = await db
+    .from('contacts')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('wa_lid', waLid)
+    .limit(1);
+
+  if (lidErr) {
+    console.error('[resolve-conversation] wa_lid lookup error:', lidErr);
+    throw new SendMessageError('db_error', 'Failed to resolve contact', 500);
+  }
+
+  if (!byLid || byLid.length === 0) {
+    if (phone && phone.trim()) {
+      const resolved = await resolveConversationByPhone(
+        db,
+        accountId,
+        phone,
+        name,
+        { requireWhatsAppConfig: false }
+      );
+      const { error: updateErr } = await db
+        .from('contacts')
+        .update({ wa_lid: waLid })
+        .eq('id', resolved.contactId)
+        .is('wa_lid', null);
+      if (updateErr && !isUniqueViolation(updateErr)) {
+        console.error(
+          '[resolve-conversation] contact wa_lid update error:',
+          updateErr
+        );
+        throw new SendMessageError('db_error', 'Failed to update contact', 500);
+      }
+      return resolved;
+    }
+  }
+
+  let ownerUserId: string;
+  try {
+    ownerUserId = await resolveAuditUserId(db, accountId);
+  } catch (err) {
+    if (err instanceof ContactError) {
+      throw new SendMessageError('db_error', err.message, err.status);
+    }
+    throw err;
+  }
+
+  let contactId: string;
+  let contactCreated = false;
+
+  if (byLid && byLid.length > 0) {
+    contactId = byLid[0].id;
+  } else {
+    const { data: created, error: createErr } = await db
+      .from('contacts')
+      .insert({
+        account_id: accountId,
+        user_id: ownerUserId,
+        phone: '',
+        name: name || 'WhatsApp ' + waLid.slice(-4),
+        wa_lid: waLid,
+      })
+      .select('id')
+      .single();
+
+    if (createErr || !created) {
+      if (isUniqueViolation(createErr)) {
+        const { data: raced, error: raceErr } = await db
+          .from('contacts')
+          .select('id')
+          .eq('account_id', accountId)
+          .eq('wa_lid', waLid)
+          .limit(1);
+        if (raceErr) {
+          console.error(
+            '[resolve-conversation] wa_lid race lookup error:',
+            raceErr
+          );
+          throw new SendMessageError(
+            'db_error',
+            'Failed to create contact',
+            500
+          );
+        }
+        if (raced && raced.length > 0) {
+          contactId = raced[0].id;
+        } else {
+          throw new SendMessageError(
+            'db_error',
+            'Failed to create contact',
+            500
+          );
+        }
+      } else {
+        console.error(
+          '[resolve-conversation] contact create error:',
+          createErr
+        );
+        throw new SendMessageError('db_error', 'Failed to create contact', 500);
+      }
+    } else {
+      contactId = created.id;
+      contactCreated = true;
+    }
+  }
+
+  const conversation = await findOrCreateConversationRow(
+    db,
+    accountId,
+    contactId,
+    ownerUserId
+  );
+
+  return {
+    conversationId: conversation.id,
+    contactId,
+    contactCreated,
+    conversationCreated: conversation.created,
+  };
+}
+
+/**
  * Find (oldest-first) or create the single conversation for
  * `(accountId, contactId)`. Handles the unique-index race the same way
  * the inbound webhook does: on a 23505 from a concurrent create,
  * re-resolve the winning row rather than failing the send.
  */
-async function findOrCreateConversationRow(
+export async function findOrCreateConversationRow(
   db: SupabaseClient,
   accountId: string,
   contactId: string,

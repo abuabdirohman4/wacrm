@@ -185,6 +185,7 @@ connection. Scope: `messages:ingest`.
 ```json
 {
   "phone": "+6281234567890",
+  "wa_lid": "123456789012345@lid",
   "name": "Jane Doe",
   "direction": "in",
   "text": "Halo kak",
@@ -192,6 +193,8 @@ connection. Scope: `messages:ingest`.
   "sent_at": "2026-12-05T15:00:00Z"
 }
 ```
+
+`phone` or `wa_lid` is required. `wa_lid` is WhatsApp's private contact id (`…@lid`) for chats where the number is hidden; the contact is created without a phone and keeps receiving messages by `wa_lid` after a phone is added later.
 
 `direction` is `in` (customer) or `out` (business reply). `external_id`
 is the idempotency key: repeating it returns `200` with
