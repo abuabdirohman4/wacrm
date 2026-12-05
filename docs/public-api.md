@@ -45,6 +45,7 @@ it. Grant the minimum.
 | -------------------- | ---------------------------------------- |
 | `messages:send`      | Send WhatsApp messages                   |
 | `messages:read`      | Read messages and delivery status        |
+| `messages:ingest`    | Record messages from another channel (no send) |
 | `contacts:read`      | List and read contacts                   |
 | `contacts:write`     | Create and update contacts               |
 | `conversations:read` | List and read conversations              |
@@ -173,6 +174,30 @@ Response (201):
 Domain error codes beyond the table above: `whatsapp_not_configured`
 (400), `meta_error` (502 — the request reached Meta and it rejected the
 send), `template_malformed` (500).
+
+### `POST /api/v1/messages/ingest`
+
+Records a message that already happened on another channel (e.g. a
+WhatsApp Web bridge) into the inbox. Nothing is sent to Meta, and no
+flow, automation or AI reply runs. Works without a WhatsApp Cloud API
+connection. Scope: `messages:ingest`.
+
+```json
+{
+  "phone": "+6281234567890",
+  "name": "Jane Doe",
+  "direction": "in",
+  "text": "Halo kak",
+  "external_id": "false_6281234567890@c.us_3EB0ABC",
+  "sent_at": "2026-12-05T15:00:00Z"
+}
+```
+
+`direction` is `in` (customer) or `out` (business reply). `external_id`
+is the idempotency key: repeating it returns `200` with
+`"duplicate": true` and changes nothing. A new message returns `201`
+with `message_id`, `conversation_id`, `contact_id`, `contact_created`.
+`name` and `sent_at` are optional (`sent_at` defaults to now).
 
 ### `GET /api/v1/contacts`
 
