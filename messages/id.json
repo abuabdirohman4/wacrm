@@ -148,6 +148,8 @@
         "perDay": "{count}/hari",
         "unlimited": "Tanpa batas harian",
         "disconnected": "WhatsApp tidak terhubung",
+        "webActive": "WhatsApp Web aktif",
+        "webIdle": "WhatsApp Web menunggu chat",
         "unavailable": "Tidak dapat memeriksa nomor Anda"
       },
       "attention": {

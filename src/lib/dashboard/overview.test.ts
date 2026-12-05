@@ -139,6 +139,11 @@ describe('setup', () => {
     ])
   })
 
+  it('marks whatsapp done when conversations exist even without Cloud API', () => {
+    const steps = setupSteps({ ...base, whatsappConnected: false, hasConversations: true })
+    expect(steps.find((s) => s.id === 'whatsapp')?.done).toBe(true)
+  })
+
   it('shows setup only until the first conversation exists', () => {
     expect(needsSetup(base)).toBe(true)
     expect(needsSetup({ ...base, hasConversations: true })).toBe(false)

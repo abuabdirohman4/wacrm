@@ -42,18 +42,35 @@ export function WhatsAppHealthChip() {
         : null
 
   const label =
-    health.state === 'disconnected'
-      ? t('disconnected')
-      : health.state === 'unavailable'
-        ? t('unavailable')
-        : [health.displayPhoneNumber, t(`quality.${health.quality}`), limit].filter(Boolean).join(' · ')
+    health.state === 'web_active'
+      ? t('webActive')
+      : health.state === 'web_idle'
+        ? t('webIdle')
+        : health.state === 'disconnected'
+          ? t('disconnected')
+          : health.state === 'unavailable'
+            ? t('unavailable')
+            : [health.displayPhoneNumber, t(`quality.${health.quality}`), limit].filter(Boolean).join(' · ')
 
   const dot =
-    health.state === 'connected' ? DOT_CLASS[health.quality] : health.state === 'disconnected' ? DOT_CLASS.RED : DOT_CLASS.UNKNOWN
+    health.state === 'connected'
+      ? DOT_CLASS[health.quality]
+      : health.state === 'web_active'
+        ? DOT_CLASS.GREEN
+        : health.state === 'web_idle'
+          ? DOT_CLASS.UNKNOWN
+          : health.state === 'disconnected'
+            ? DOT_CLASS.RED
+            : DOT_CLASS.UNKNOWN
+
+  const href =
+    health.state === 'web_active' || health.state === 'web_idle'
+      ? '/inbox'
+      : '/settings?tab=whatsapp'
 
   return (
     <Link
-      href="/settings?tab=whatsapp"
+      href={href}
       title={t('title')}
       className="inline-flex h-8 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >

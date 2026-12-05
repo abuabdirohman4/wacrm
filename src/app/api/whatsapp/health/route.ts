@@ -35,7 +35,16 @@ export async function GET() {
       .maybeSingle()
 
     if (!config || config.status !== 'connected' || !config.phone_number_id) {
-      return reply({ state: 'disconnected', ...EMPTY })
+      // Tanpa Cloud API, status ikut pesan WhatsApp Web 24 jam terakhir.
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      const { data: recent } = await supabase
+        .from('messages')
+        .select('id, conversations!inner(account_id)')
+        .eq('conversations.account_id', accountId)
+        .like('message_id', 'waweb:%')
+        .gte('created_at', since)
+        .limit(1)
+      return reply({ state: recent && recent.length > 0 ? 'web_active' : 'web_idle', ...EMPTY })
     }
 
     try {

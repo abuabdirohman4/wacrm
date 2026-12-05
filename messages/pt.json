@@ -148,6 +148,8 @@
         "perDay": "{count}/dia",
         "unlimited": "Sem limite diário",
         "disconnected": "WhatsApp não conectado",
+        "webActive": "WhatsApp Web ativo",
+        "webIdle": "WhatsApp Web aguardando conversas",
         "unavailable": "Não foi possível verificar seu número"
       },
       "attention": {

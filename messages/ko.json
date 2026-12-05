@@ -148,6 +148,8 @@
         "perDay": "하루 {count}",
         "unlimited": "일일 한도 없음",
         "disconnected": "WhatsApp 연결 안 됨",
+        "webActive": "WhatsApp Web 활성",
+        "webIdle": "WhatsApp Web 채팅 대기 중",
         "unavailable": "번호 상태를 확인하지 못했습니다"
       },
       "attention": {

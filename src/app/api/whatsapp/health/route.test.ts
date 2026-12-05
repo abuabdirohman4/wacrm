@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let storedConfig: Record<string, unknown> | null = null
+let recentWeb: unknown[] = []
 const getPhoneNumberHealth = vi.fn()
 
 vi.mock('@/lib/auth/account', async () => {
@@ -18,6 +19,9 @@ vi.mock('@/lib/auth/account', async () => {
           b.select = () => b
           b.eq = () => b
           b.maybeSingle = async () => ({ data: storedConfig, error: null })
+          b.like = () => b
+          b.gte = () => b
+          b.limit = async () => ({ data: recentWeb, error: null })
           return b
         },
       },
@@ -34,14 +38,21 @@ import { GET } from './route'
 
 beforeEach(() => {
   storedConfig = null
+  recentWeb = []
   getPhoneNumberHealth.mockReset()
 })
 
 describe('GET /api/whatsapp/health', () => {
-  it('reports disconnected without calling Meta when no number is connected', async () => {
+  it('reports WhatsApp Web idle without calling Meta when no Cloud API number is connected', async () => {
     const res = await GET()
-    expect(await res.json()).toMatchObject({ state: 'disconnected', quality: 'UNKNOWN', limit: null })
+    expect(await res.json()).toMatchObject({ state: 'web_idle', quality: 'UNKNOWN', limit: null })
     expect(getPhoneNumberHealth).not.toHaveBeenCalled()
+  })
+
+  it('reports WhatsApp Web active when a WhatsApp Web message landed in the last 24h', async () => {
+    recentWeb = [{ id: 'm1' }]
+    const res = await GET()
+    expect(await res.json()).toMatchObject({ state: 'web_active' })
   })
 
   it('returns the quality rating and messaging limit from Meta', async () => {

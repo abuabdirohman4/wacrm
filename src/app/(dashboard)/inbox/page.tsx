@@ -235,7 +235,11 @@ function InboxPageInner() {
         .eq("account_id", accountId)
         .maybeSingle();
 
-      setWhatsappConnected(data?.status === "connected");
+      const { count } = await supabase
+        .from("conversations")
+        .select("id", { count: "exact", head: true })
+        .eq("account_id", accountId);
+      setWhatsappConnected(data?.status === "connected" || (count ?? 0) > 0);
     };
 
     checkConnection();
