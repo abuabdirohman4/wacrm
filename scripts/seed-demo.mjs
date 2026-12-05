@@ -33,7 +33,7 @@ const uid = user.id;
 const [acc] = await rest(`accounts?owner_user_id=eq.${uid}&select=id,owner_user_id`);
 if (!acc || acc.owner_user_id !== uid) throw new Error('akun demo tidak ditemukan');
 const aid = acc.id;
-await rest(`accounts?id=eq.${aid}`, { method: 'PATCH', body: JSON.stringify({ name: 'Toko Senja (Demo)' }) });
+await rest(`accounts?id=eq.${aid}`, { method: 'PATCH', body: JSON.stringify({ name: 'Toko Senja (Demo)', default_currency: 'IDR' }) });
 await rest(`profiles?user_id=eq.${uid}`, { method: 'PATCH', body: JSON.stringify({ full_name: 'Demo Toko Senja' }) });
 
 // 3. Hapus data demo lama (hanya akun ini). Pesan, tag kontak, dan tahap ikut terhapus lewat cascade.
