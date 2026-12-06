@@ -159,19 +159,44 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
-/* Default: WhatsApp green (icon #25D366 to #0B6B3A); #0F7A43 keeps white text at AA 5.4:1. */
+/* Default: WhatsApp style (Abu 6 Des): brand #25D366 with WhatsApp's dark text #111B21 (8:1). */
 :root,
 html[data-theme="whatsapp"] {
-  --primary: #0F7A43;
-  --primary-foreground: #ffffff;
-  --primary-hover: #0B6B3A;
-  --primary-soft: rgb(37 211 102 / 0.14);
-  --primary-soft-2: rgb(37 211 102 / 0.24);
-  --ring: #25D366;
+  --primary: #25D366;
+  --primary-foreground: #111B21;
+  --primary-hover: #1DAA61;
+  --primary-soft: rgb(37 211 102 / 0.16);
+  --primary-soft-2: rgb(37 211 102 / 0.26);
+  --ring: #1DAA61;
   --chart-1: #1DAA61;
-  --sidebar-primary: #0F7A43;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-ring: #25D366;
+  --sidebar-primary: #25D366;
+  --sidebar-primary-foreground: #111B21;
+  --sidebar-ring: #1DAA61;
+}
+
+/* Chat surfaces: other themes reuse primary/muted; the WhatsApp theme copies WhatsApp's own bubbles. */
+:root {
+  --bubble-out: var(--primary);
+  --bubble-out-foreground: var(--primary-foreground);
+  --bubble-in: var(--muted);
+  --bubble-in-foreground: var(--foreground);
+  --chat-bg: var(--background);
+}
+html:not([data-theme]),
+html[data-theme="whatsapp"] {
+  --bubble-out: #D9FDD3;
+  --bubble-out-foreground: #111B21;
+  --bubble-in: #FFFFFF;
+  --bubble-in-foreground: #111B21;
+  --chat-bg: #EFEAE2;
+}
+html[data-mode="dark"]:not([data-theme]),
+html[data-mode="dark"][data-theme="whatsapp"] {
+  --bubble-out: #005C4B;
+  --bubble-out-foreground: #E9EDEF;
+  --bubble-in: #202C33;
+  --bubble-in-foreground: #E9EDEF;
+  --chat-bg: #0B141A;
 }
 
 html[data-theme="violet"] {
