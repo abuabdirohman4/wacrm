@@ -363,7 +363,8 @@ export function ContactForm({
                       }`}
                       style={{
                         backgroundColor: tag.color + '20',
-                        color: tag.color,
+                        
+                        color: `color-mix(in srgb, ${tag.color} 55%, var(--chip-ink))`,
                         borderColor: tag.color,
                       }}
                     >

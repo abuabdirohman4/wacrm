@@ -340,3 +340,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
+
+/* Teks chip berwarna: warna tag dicampur gelap (terang di mode gelap) agar tidak nabrak latar pucatnya. */
+:root { --chip-ink: #000; }
+.dark { --chip-ink: #fff; }

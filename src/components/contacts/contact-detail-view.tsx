@@ -577,7 +577,8 @@ export function ContactDetailView({
                             }`}
                             style={{
                               backgroundColor: tag.color + '20',
-                              color: tag.color,
+                              
+                              color: `color-mix(in srgb, ${tag.color} 55%, var(--chip-ink))`,
                             }}
                           >
                             {selected && <Check className="size-3 mr-1" />}
@@ -726,7 +727,8 @@ export function ContactDetailView({
                               className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                               style={{
                                 backgroundColor: `${deal.stage.color}20`,
-                                color: deal.stage.color,
+                                
+                                color: `color-mix(in srgb, ${deal.stage.color} 55%, var(--chip-ink))`,
                               }}
                             >
                               {deal.stage.name}
