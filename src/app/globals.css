@@ -190,6 +190,11 @@ html[data-theme="whatsapp"] {
   --bubble-in-foreground: #111B21;
   --chat-bg: #EFEAE2;
 }
+/* WhatsApp's own text green: #25D366 text on white is 2:1, #008069 is 5:1. */
+html:not([data-mode="dark"]):not([data-theme]) .text-primary,
+html:not([data-mode="dark"])[data-theme="whatsapp"] .text-primary {
+  color: #008069;
+}
 html[data-mode="dark"]:not([data-theme]),
 html[data-mode="dark"][data-theme="whatsapp"] {
   --bubble-out: #005C4B;
