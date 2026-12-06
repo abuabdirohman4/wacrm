@@ -159,7 +159,21 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
+/* Default: WhatsApp green (icon #25D366 to #0B6B3A); #0F7A43 keeps white text at AA 5.4:1. */
 :root,
+html[data-theme="whatsapp"] {
+  --primary: #0F7A43;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0B6B3A;
+  --primary-soft: rgb(37 211 102 / 0.14);
+  --primary-soft-2: rgb(37 211 102 / 0.24);
+  --ring: #25D366;
+  --chart-1: #1DAA61;
+  --sidebar-primary: #0F7A43;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #25D366;
+}
+
 html[data-theme="violet"] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);

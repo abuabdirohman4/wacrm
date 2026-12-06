@@ -2052,9 +2052,13 @@
         "dark": "dark"
       },
       "themes": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "tagline": "The default — WhatsApp green, matches the Better CRM icon."
+        },
         "violet": {
           "name": "Violet",
-          "tagline": "The default — confident, slightly playful."
+          "tagline": "Confident, slightly playful."
         },
         "emerald": {
           "name": "Emerald",

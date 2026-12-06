@@ -2052,9 +2052,13 @@
         "dark": "escuro"
       },
       "themes": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "tagline": "Padrão — verde WhatsApp, combina com o ícone do Better CRM."
+        },
         "violet": {
           "name": "Violeta",
-          "tagline": "O padrão — transmite confiança com um toque descontraído."
+          "tagline": "Transmite confiança com um toque descontraído."
         },
         "emerald": {
           "name": "Esmeralda",

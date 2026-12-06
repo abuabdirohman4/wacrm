@@ -2052,9 +2052,13 @@
         "dark": "oscuro"
       },
       "themes": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "tagline": "Predeterminado — verde WhatsApp, a juego con el icono de Better CRM."
+        },
         "violet": {
           "name": "Violeta",
-          "tagline": "El predeterminado: transmite confianza con un toque divertido."
+          "tagline": "Transmite confianza con un toque divertido."
         },
         "emerald": {
           "name": "Esmeralda",

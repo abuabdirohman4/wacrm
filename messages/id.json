@@ -2052,9 +2052,13 @@
         "dark": "gelap"
       },
       "themes": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "tagline": "Bawaan — hijau WhatsApp, senada dengan ikon Better CRM."
+        },
         "violet": {
           "name": "Violet",
-          "tagline": "Bawaan — percaya diri dan sedikit ceria."
+          "tagline": "Percaya diri dan sedikit ceria."
         },
         "emerald": {
           "name": "Emerald",

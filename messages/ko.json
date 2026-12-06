@@ -2052,9 +2052,13 @@
         "dark": "다크"
       },
       "themes": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "tagline": "기본값 — Better CRM 아이콘과 어울리는 WhatsApp 초록."
+        },
         "violet": {
           "name": "바이올렛",
-          "tagline": "자신감에 경쾌함을 더한 기본 테마입니다."
+          "tagline": "자신감에 경쾌함을 더한 테마입니다."
         },
         "emerald": {
           "name": "에메랄드",
