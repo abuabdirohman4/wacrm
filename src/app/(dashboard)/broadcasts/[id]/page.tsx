@@ -1,5 +1,6 @@
 'use client';
 
+import { PageSizeSelect, TablePager } from '@/components/ui/table-pager';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -535,13 +536,20 @@ export default function BroadcastDetailPage() {
       <FunnelChart steps={funnelSteps} />
 
       {/* Recipients Table */}
-      <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-medium text-foreground">
-            {statusFilter !== 'all'
-              ? t('recipientsHeader', { filtered: filteredRecipients.length, total: recipients.length })
-              : t('recipientsHeaderAll', { total: recipients.length })}
-          </h2>
+      <div className="space-y-3">
+        <h2 className="text-sm font-medium text-foreground">
+          {statusFilter !== 'all'
+            ? t('recipientsHeader', { filtered: filteredRecipients.length, total: recipients.length })
+            : t('recipientsHeaderAll', { total: recipients.length })}
+        </h2>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <PageSizeSelect
+            value={pageSize}
+            onChange={(n) => {
+              setPageSize(n);
+              setPage(0);
+            }}
+          />
           <div className="flex items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -598,7 +606,7 @@ export default function BroadcastDetailPage() {
         </div>
 
         {filteredRecipients.length === 0 ? (
-          <div className="flex h-32 items-center justify-center">
+          <div className="flex h-32 items-center justify-center rounded-lg border border-border bg-card">
             <p className="text-sm text-muted-foreground">
               {recipients.length === 0
                 ? t('noRecipients')
@@ -606,7 +614,7 @@ export default function BroadcastDetailPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
@@ -663,41 +671,12 @@ export default function BroadcastDetailPage() {
           </div>
         )}
 
-        {filteredRecipients.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2">
-            <p className="text-xs text-muted-foreground">
-              {t('showing', {
-                start: safePage * pageSize + 1,
-                end: Math.min((safePage + 1) * pageSize, sortedRecipients.length),
-                total: sortedRecipients.length,
-              })}
-            </p>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {t('rowsPerPage')}
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(0);
-                  }}
-                  className="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground"
-                >
-                  {[50, 100, 200].map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
-              </label>
-              <Button variant="outline" size="icon-sm" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label="‹">
-                ‹
-              </Button>
-              <span className="text-xs text-muted-foreground tabular-nums">{safePage + 1} / {pageCount}</span>
-              <Button variant="outline" size="icon-sm" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)} aria-label="›">
-                ›
-              </Button>
-            </div>
-          </div>
-        )}
+        <TablePager
+          page={safePage}
+          pageSize={pageSize}
+          total={sortedRecipients.length}
+          onPage={setPage}
+        />
       </div>
     </div>
   );
