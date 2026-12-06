@@ -2996,5 +2996,12 @@
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
     }
+  },
+  "Table": {
+    "show": "Show",
+    "entries": "entries",
+    "showing": "Showing {start}-{end} of {total} entries",
+    "prev": "Previous page",
+    "next": "Next page"
   }
 }

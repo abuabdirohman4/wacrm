@@ -2996,5 +2996,12 @@
       "metaApiStatus": "Kesalahan Meta API: {status}",
       "syncFailed": "Gagal menyinkronkan templat"
     }
+  },
+  "Table": {
+    "show": "Tampilkan",
+    "entries": "entri",
+    "showing": "Menampilkan {start}-{end} dari {total} entri",
+    "prev": "Halaman sebelumnya",
+    "next": "Halaman berikutnya"
   }
 }

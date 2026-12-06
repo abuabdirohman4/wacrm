@@ -86,7 +86,7 @@ export const THEMES: ReadonlyArray<ThemeMeta> = [
     id: "whatsapp",
     name: "WhatsApp",
     tagline: "The default — WhatsApp green, matches the Better CRM icon.",
-    swatch: "#25D366",
+    swatch: "#21A556",
   },
   {
     id: "violet",

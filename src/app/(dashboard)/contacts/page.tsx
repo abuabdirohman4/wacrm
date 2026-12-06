@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { PageSizeSelect, TablePager } from '@/components/ui/table-pager';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactTag } from '@/types';
@@ -44,8 +45,6 @@ import {
   Trash2,
   Loader2,
   Users,
-  ChevronLeft,
-  ChevronRight,
   SlidersHorizontal,
   Filter,
   X,
@@ -65,7 +64,6 @@ import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds
 import { DEFAULT_CONTACT_SORT, nextContactSort, type ContactSort, type ContactSortColumn } from '@/lib/contacts/sort';
 import { SortableHead } from '@/components/ui/sortable-head';
 
-const PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
@@ -348,9 +346,6 @@ export default function ContactsPage() {
     setBulkDeleteOpen(false);
   }
 
-  const totalPages = Math.ceil(totalCount / pageSize);
-  const hasNext = page < totalPages - 1;
-  const hasPrev = page > 0;
 
   // Tag filter helpers. Every change resets to page 0 — the result set
   // shrinks/grows so page N may no longer be valid (mirrors the search box).
@@ -418,8 +413,16 @@ export default function ContactsPage() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative w-full max-w-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <PageSizeSelect
+            value={pageSize}
+            onChange={(n) => {
+              setPageSize(n);
+              setPage(0);
+            }}
+          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-80">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               value={search}
@@ -494,6 +497,7 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+          </div>
         </div>
 
         {/* Active tag-filter chips */}
@@ -727,56 +731,12 @@ export default function ContactsPage() {
         </Table>
       </div>
 
-      {/* Pagination */}
-      {totalCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            {t('showingPagination', {
-              start: page * pageSize + 1,
-              end: Math.min((page + 1) * pageSize, totalCount),
-              total: totalCount
-            })}
-          </p>
-          <div className="flex items-center gap-1">
-            <label className="flex items-center gap-1.5 pr-2 text-xs text-muted-foreground">
-              {t('rowsPerPage')}
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(0);
-                }}
-                className="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground"
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={!hasPrev}
-              onClick={() => setPage((p) => p - 1)}
-              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <span className="text-xs text-muted-foreground px-2">
-              {t('pageCount', { page: page + 1, total: totalPages })}
-            </span>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={!hasNext}
-              onClick={() => setPage((p) => p + 1)}
-              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={totalCount}
+        onPage={setPage}
+      />
 
       {/* Contact Form Dialog */}
       <ContactForm

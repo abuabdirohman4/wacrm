@@ -2996,5 +2996,12 @@
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
     }
+  },
+  "Table": {
+    "show": "Mostrar",
+    "entries": "entradas",
+    "showing": "Mostrando {start}-{end} de {total} entradas",
+    "prev": "Página anterior",
+    "next": "Página siguiente"
   }
 }

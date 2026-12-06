@@ -2996,5 +2996,12 @@
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
     }
+  },
+  "Table": {
+    "show": "표시",
+    "entries": "개",
+    "showing": "전체 {total}개 중 {start}-{end}",
+    "prev": "이전 페이지",
+    "next": "다음 페이지"
   }
 }

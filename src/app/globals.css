@@ -159,19 +159,19 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
-/* Default: WhatsApp style. Abu 7 Des: hijau WhatsApp asli #25D366 dengan teks putih (kontras rendah, pilihan Abu). */
+/* Default: hijau logo Better CRM (gradien #3CBE6D→#19914B, tengah #21A556) dengan teks putih. Abu 7 Des. */
 :root,
 html[data-theme="whatsapp"] {
-  --primary: #25D366;
+  --primary: #21A556;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #1DAA61;
-  --primary-soft: rgb(37 211 102 / 0.16);
-  --primary-soft-2: rgb(37 211 102 / 0.26);
-  --ring: #1DAA61;
-  --chart-1: #1DAA61;
-  --sidebar-primary: #25D366;
+  --primary-hover: #1B8E48;
+  --primary-soft: rgb(33 165 86 / 0.14);
+  --primary-soft-2: rgb(33 165 86 / 0.24);
+  --ring: #1B8E48;
+  --chart-1: #1B8E48;
+  --sidebar-primary: #21A556;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #1DAA61;
+  --sidebar-ring: #1B8E48;
 }
 
 /* Chat surfaces: other themes reuse primary/muted; the WhatsApp theme copies WhatsApp's own bubbles. */
@@ -190,10 +190,10 @@ html[data-theme="whatsapp"] {
   --bubble-in-foreground: #111B21;
   --chat-bg: #EFEAE2;
 }
-/* Teks/tautan hijau di latar putih: #25D366 hanya 2:1, pakai hijau teks WhatsApp #008069 (5:1). */
+/* Teks/tautan hijau di latar putih: hijau logo yang lebih tua agar kontras ≥4,5:1. */
 html:not([data-mode="dark"]):not([data-theme]) .text-primary,
 html:not([data-mode="dark"])[data-theme="whatsapp"] .text-primary {
-  color: #008069;
+  color: #17803F;
 }
 html[data-mode="dark"]:not([data-theme]),
 html[data-mode="dark"][data-theme="whatsapp"] {
