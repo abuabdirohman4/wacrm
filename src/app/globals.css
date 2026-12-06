@@ -159,19 +159,19 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
-/* Default: WhatsApp style. Abu 7 Des: hijau tua WhatsApp #008069 dengan teks putih (5:1), bukan hijau terang + teks gelap. */
+/* Default: WhatsApp style. Abu 7 Des: hijau WhatsApp asli #25D366 dengan teks putih (kontras rendah, pilihan Abu). */
 :root,
 html[data-theme="whatsapp"] {
-  --primary: #008069;
+  --primary: #25D366;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #006B58;
-  --primary-soft: rgb(0 128 105 / 0.12);
-  --primary-soft-2: rgb(0 128 105 / 0.22);
-  --ring: #008069;
-  --chart-1: #008069;
-  --sidebar-primary: #008069;
+  --primary-hover: #1DAA61;
+  --primary-soft: rgb(37 211 102 / 0.16);
+  --primary-soft-2: rgb(37 211 102 / 0.26);
+  --ring: #1DAA61;
+  --chart-1: #1DAA61;
+  --sidebar-primary: #25D366;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #008069;
+  --sidebar-ring: #1DAA61;
 }
 
 /* Chat surfaces: other themes reuse primary/muted; the WhatsApp theme copies WhatsApp's own bubbles. */
@@ -190,10 +190,10 @@ html[data-theme="whatsapp"] {
   --bubble-in-foreground: #111B21;
   --chat-bg: #EFEAE2;
 }
-/* Mode gelap: #008069 sebagai teks kurang terang di latar gelap, pakai hijau WhatsApp terang. */
-html[data-mode="dark"]:not([data-theme]) .text-primary,
-html[data-mode="dark"][data-theme="whatsapp"] .text-primary {
-  color: #25D366;
+/* Teks/tautan hijau di latar putih: #25D366 hanya 2:1, pakai hijau teks WhatsApp #008069 (5:1). */
+html:not([data-mode="dark"]):not([data-theme]) .text-primary,
+html:not([data-mode="dark"])[data-theme="whatsapp"] .text-primary {
+  color: #008069;
 }
 html[data-mode="dark"]:not([data-theme]),
 html[data-mode="dark"][data-theme="whatsapp"] {
