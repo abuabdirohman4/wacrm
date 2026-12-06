@@ -27,7 +27,7 @@ BEGIN
     WHERE o.account_id = p_account_id AND o.status = 'sending' AND o.lease_until < NOW() AND o.attempts >= 3
     RETURNING o.message_id
   )
-  UPDATE messages m SET status = 'failed', error_code = 'sewa_habis' FROM dead WHERE m.id = dead.message_id;
+  UPDATE messages m SET status = 'failed', error_title = 'sewa_habis' FROM dead WHERE m.id = dead.message_id;
 
   RETURN QUERY
   WITH picked AS (

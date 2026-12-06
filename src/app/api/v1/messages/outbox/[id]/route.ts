@@ -135,7 +135,7 @@ export async function POST(
     } else {
       const { error: msgUpdateErr } = await ctx.supabase
         .from('messages')
-        .update({ status: 'failed', error_code: errorCode })
+        .update({ status: 'failed', error_title: errorCode })
         .eq('id', row.message_id);
 
       if (msgUpdateErr) {

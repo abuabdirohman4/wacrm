@@ -233,7 +233,7 @@ describe('POST /api/v1/messages/outbox/[id]', () => {
     );
     expect(msgUpdate?.updatePayload).toEqual({
       status: 'failed',
-      error_code: 'chat_tidak_ketemu',
+      error_title: 'chat_tidak_ketemu',
     });
 
     const outboxUpdate = mocks.queries.find(
