@@ -570,6 +570,7 @@
       "editAction": "Editar",
       "deleteAction": "Excluir",
       "showingPagination": "Mostrando {start}-{end} de {total}",
+      "rowsPerPage": "Linhas por página",
       "pageCount": "Página {page} de {total}",
       "deleteContactTitle": "Excluir contato",
       "deleteContactDesc": "Tem certeza de que deseja excluir {name}? Esta ação não pode ser desfeita.",
@@ -899,7 +900,8 @@
       },
       "errorLoad": "Falha ao carregar os disparos",
       "broadcastInProgress": "Disparo em andamento",
-      "retry": "Tentar novamente"
+      "retry": "Tentar novamente",
+      "totalCount": "{count} transmissões"
     },
     "status": {
       "draft": "Rascunho",
@@ -961,7 +963,9 @@
       "toastResumeStartedCapped": "Enviando para {count} destinatários em segundo plano. Outros {remaining} precisarão de mais uma execução.",
       "toastResumeFailed": "Não foi possível retomar: {error}",
       "unknownError": "Erro desconhecido",
-      "unknownContact": "Desconhecido"
+      "unknownContact": "Desconhecido",
+      "rowsPerPage": "Linhas por página",
+      "showing": "Mostrando {start}-{end} de {total}"
     },
     "new": {
       "title": "Novo disparo",

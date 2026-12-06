@@ -570,6 +570,7 @@
       "editAction": "Editar",
       "deleteAction": "Eliminar",
       "showingPagination": "Mostrando {start}-{end} de {total}",
+      "rowsPerPage": "Filas por página",
       "pageCount": "Página {page} de {total}",
       "deleteContactTitle": "Eliminar contacto",
       "deleteContactDesc": "¿Seguro que quieres eliminar a {name}? Esta acción no se puede deshacer.",
@@ -899,7 +900,8 @@
       },
       "errorLoad": "Error al cargar las difusiones",
       "broadcastInProgress": "Difusión en curso",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "totalCount": "{count} difusiones"
     },
     "status": {
       "draft": "Borrador",
@@ -961,7 +963,9 @@
       "toastResumeStartedCapped": "Enviando a {count} destinatarios en segundo plano. Otros {remaining} necesitarán otra ejecución.",
       "toastResumeFailed": "No se pudo reanudar: {error}",
       "unknownError": "Error desconocido",
-      "unknownContact": "Desconocido"
+      "unknownContact": "Desconocido",
+      "rowsPerPage": "Filas por página",
+      "showing": "Mostrando {start}-{end} de {total}"
     },
     "new": {
       "title": "Nueva difusión",

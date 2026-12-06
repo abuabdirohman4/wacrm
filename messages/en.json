@@ -570,6 +570,7 @@
       "editAction": "Edit",
       "deleteAction": "Delete",
       "showingPagination": "Showing {start}-{end} of {total}",
+      "rowsPerPage": "Rows per page",
       "pageCount": "Page {page} of {total}",
       "deleteContactTitle": "Delete Contact",
       "deleteContactDesc": "Are you sure you want to delete {name}? This action cannot be undone.",
@@ -899,7 +900,8 @@
       },
       "errorLoad": "Failed to load broadcasts",
       "broadcastInProgress": "Broadcast in progress",
-      "retry": "Retry"
+      "retry": "Retry",
+      "totalCount": "{count} broadcasts"
     },
     "status": {
       "draft": "Draft",
@@ -961,7 +963,9 @@
       "toastResumeStartedCapped": "Sending {count} recipients in the background. {remaining} more will need another run.",
       "toastResumeFailed": "Could not resume: {error}",
       "unknownError": "Unknown error",
-      "unknownContact": "Unknown"
+      "unknownContact": "Unknown",
+      "rowsPerPage": "Rows per page",
+      "showing": "Showing {start}-{end} of {total}"
     },
     "new": {
       "title": "New Broadcast",

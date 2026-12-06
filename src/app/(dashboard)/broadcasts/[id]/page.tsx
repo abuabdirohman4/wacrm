@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/supabase/paged-query';
 import { Broadcast, BroadcastRecipient, RecipientStatus } from '@/types';
 import { Button } from '@/components/ui/button';
+import { SortableHead } from '@/components/ui/sortable-head';
+import { useTableSort } from '@/lib/use-table-sort';
 import {
   Table,
   TableBody,
@@ -210,6 +212,25 @@ export default function BroadcastDetailPage() {
         : recipients.filter((r) => r.status === statusFilter),
     [recipients, statusFilter],
   );
+
+  const { sorted: sortedRecipients, sortBy, dirOf } = useTableSort(
+    filteredRecipients,
+    {
+      contact: (r) => r.contact?.name,
+      phone: (r) => r.contact?.phone,
+      status: (r) => r.status,
+      sent: (r) => r.sent_at,
+      delivered: (r) => r.delivered_at,
+      read: (r) => r.read_at,
+      error: (r) => r.error_message,
+    },
+    { key: 'sent', dir: 'desc' },
+  );
+  const [pageSize, setPageSize] = useState(50);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(sortedRecipients.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pagedRecipients = sortedRecipients.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
   function handleExport() {
     if (!broadcast) return;
@@ -589,17 +610,17 @@ export default function BroadcastDetailPage() {
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
-                  <TableHead className="text-muted-foreground">{t('table.contact')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.phone')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.status')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.sent')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.delivered')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.read')}</TableHead>
-                  <TableHead className="text-muted-foreground">{t('table.error')}</TableHead>
+                  <SortableHead direction={dirOf('contact')} onSort={() => { sortBy('contact'); setPage(0); }}>{t('table.contact')}</SortableHead>
+                  <SortableHead direction={dirOf('phone')} onSort={() => { sortBy('phone'); setPage(0); }}>{t('table.phone')}</SortableHead>
+                  <SortableHead direction={dirOf('status')} onSort={() => { sortBy('status'); setPage(0); }}>{t('table.status')}</SortableHead>
+                  <SortableHead direction={dirOf('sent')} onSort={() => { sortBy('sent'); setPage(0); }}>{t('table.sent')}</SortableHead>
+                  <SortableHead direction={dirOf('delivered')} onSort={() => { sortBy('delivered'); setPage(0); }}>{t('table.delivered')}</SortableHead>
+                  <SortableHead direction={dirOf('read')} onSort={() => { sortBy('read'); setPage(0); }}>{t('table.read')}</SortableHead>
+                  <SortableHead direction={dirOf('error')} onSort={() => { sortBy('error'); setPage(0); }}>{t('table.error')}</SortableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRecipients.map((recipient) => {
+                {pagedRecipients.map((recipient) => {
                   const rStatus = getRecipientStatus(recipient.status);
                   return (
                     <TableRow key={recipient.id} className="border-border">
@@ -639,6 +660,42 @@ export default function BroadcastDetailPage() {
                 })}
               </TableBody>
             </Table>
+          </div>
+        )}
+
+        {filteredRecipients.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2">
+            <p className="text-xs text-muted-foreground">
+              {t('showing', {
+                start: safePage * pageSize + 1,
+                end: Math.min((safePage + 1) * pageSize, sortedRecipients.length),
+                total: sortedRecipients.length,
+              })}
+            </p>
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {t('rowsPerPage')}
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(0);
+                  }}
+                  className="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  {[50, 100, 200].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <Button variant="outline" size="icon-sm" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label="‹">
+                ‹
+              </Button>
+              <span className="text-xs text-muted-foreground tabular-nums">{safePage + 1} / {pageCount}</span>
+              <Button variant="outline" size="icon-sm" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)} aria-label="›">
+                ›
+              </Button>
+            </div>
           </div>
         )}
       </div>

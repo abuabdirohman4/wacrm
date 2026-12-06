@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Broadcast } from '@/types';
 import { Button } from '@/components/ui/button';
+import { SortableHead } from '@/components/ui/sortable-head';
+import { useTableSort } from '@/lib/use-table-sort';
 import {
   Table,
   TableBody,
@@ -66,6 +68,20 @@ export default function BroadcastsPage() {
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const { sorted: sortedBroadcasts, sortBy, dirOf } = useTableSort(
+    broadcasts,
+    {
+      name: (b) => b.name,
+      template_name: (b) => b.template_name,
+      total_recipients: (b) => b.total_recipients,
+      delivered_count: (b) => b.delivered_count,
+      read_count: (b) => b.read_count,
+      status: (b) => b.status,
+      created_at: (b) => b.created_at,
+    },
+    { key: 'created_at', dir: 'desc' },
+  );
 
   // Used to kick off polling only while something is actively sending.
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -217,23 +233,22 @@ export default function BroadcastsPage() {
           </GatedButton>
         </div>
       ) : (
+        <>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="border-border hover:bg-transparent">
-                <TableHead className="text-muted-foreground">{t('table.name')}</TableHead>
-                <TableHead className="hidden text-muted-foreground md:table-cell">{t('table.template')}</TableHead>
-                <TableHead className="hidden text-right text-muted-foreground sm:table-cell">
-                  {t('table.recipients')}
-                </TableHead>
-                <TableHead className="hidden text-muted-foreground lg:table-cell">{t('table.delivery')}</TableHead>
-                <TableHead className="hidden text-muted-foreground lg:table-cell">{t('table.read')}</TableHead>
-                <TableHead className="text-muted-foreground">{t('table.status')}</TableHead>
-                <TableHead className="hidden text-muted-foreground sm:table-cell">{t('table.date')}</TableHead>
+                <SortableHead direction={dirOf('name')} onSort={() => sortBy('name')} className="">{t('table.name')}</SortableHead>
+                <SortableHead direction={dirOf('template_name')} onSort={() => sortBy('template_name')} className="hidden md:table-cell">{t('table.template')}</SortableHead>
+                <SortableHead direction={dirOf('total_recipients')} onSort={() => sortBy('total_recipients')} className="hidden text-right sm:table-cell">{t('table.recipients')}</SortableHead>
+                <SortableHead direction={dirOf('delivered_count')} onSort={() => sortBy('delivered_count')} className="hidden lg:table-cell">{t('table.delivery')}</SortableHead>
+                <SortableHead direction={dirOf('read_count')} onSort={() => sortBy('read_count')} className="hidden lg:table-cell">{t('table.read')}</SortableHead>
+                <SortableHead direction={dirOf('status')} onSort={() => sortBy('status')} className="">{t('table.status')}</SortableHead>
+                <SortableHead direction={dirOf('created_at')} onSort={() => sortBy('created_at')} className="hidden sm:table-cell">{t('table.date')}</SortableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {broadcasts.map((broadcast) => {
+              {sortedBroadcasts.map((broadcast) => {
                 const status = getBroadcastStatus(broadcast.status);
                 return (
                   <TableRow
@@ -286,6 +301,8 @@ export default function BroadcastsPage() {
             </TableBody>
           </Table>
         </div>
+      <p className="text-xs text-muted-foreground">{t('totalCount', { count: broadcasts.length })}</p>
+        </>
       )}
     </div>
   );

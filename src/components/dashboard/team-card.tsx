@@ -14,7 +14,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { SortableHead } from '@/components/ui/sortable-head'
+import { useTableSort } from '@/lib/use-table-sort'
 import type { DashboardOverview } from '@/lib/dashboard/overview'
 import { derivePresence, type PresenceStatus } from '@/lib/presence'
 import { cn } from '@/lib/utils'
@@ -32,8 +34,18 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
   const t = useTranslations('Dashboard.overview.team')
   const format = useFormatter()
   const formatDuration = useFormatDuration()
-  const members = data?.replies.team ?? []
-  const maxOpen = Math.max(1, ...members.map((m) => m.open))
+  const rawMembers = data?.replies.team ?? []
+  const { sorted: members, sortBy, dirOf } = useTableSort(
+    rawMembers,
+    {
+      name: (m) => m.name || '',
+      open: (m) => m.open,
+      replies: (m) => m.replies,
+      median: (m) => m.medianMinutes,
+    },
+    { key: 'open', dir: 'desc' },
+  )
+  const maxOpen = Math.max(1, ...rawMembers.map((m) => m.open))
   const target = data?.replyTargetMinutes ?? 5
 
   return (
@@ -54,10 +66,10 @@ export function TeamCard({ data, now }: { data: DashboardOverview | null; now: n
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('member')}</TableHead>
-                <TableHead className="text-right">{t('open')}</TableHead>
-                <TableHead className="text-right">{t('replies')}</TableHead>
-                <TableHead className="text-right">{t('median')}</TableHead>
+                <SortableHead direction={dirOf('name')} onSort={() => sortBy('name')}>{t('member')}</SortableHead>
+                <SortableHead direction={dirOf('open')} onSort={() => sortBy('open')} className="text-right">{t('open')}</SortableHead>
+                <SortableHead direction={dirOf('replies')} onSort={() => sortBy('replies')} className="text-right">{t('replies')}</SortableHead>
+                <SortableHead direction={dirOf('median')} onSort={() => sortBy('median')} className="text-right">{t('median')}</SortableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

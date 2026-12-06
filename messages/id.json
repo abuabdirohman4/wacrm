@@ -570,6 +570,7 @@
       "editAction": "Edit",
       "deleteAction": "Hapus",
       "showingPagination": "Menampilkan {start}-{end} dari {total}",
+      "rowsPerPage": "Baris per halaman",
       "pageCount": "Halaman {page} dari {total}",
       "deleteContactTitle": "Hapus Kontak",
       "deleteContactDesc": "Apakah Anda yakin ingin menghapus {name}? Tindakan ini tidak dapat dibatalkan.",
@@ -899,7 +900,8 @@
       },
       "errorLoad": "Gagal memuat siaran",
       "broadcastInProgress": "Siaran sedang berlangsung",
-      "retry": "Coba Lagi"
+      "retry": "Coba Lagi",
+      "totalCount": "{count} broadcast"
     },
     "status": {
       "draft": "Draf",
@@ -961,7 +963,9 @@
       "toastResumeStartedCapped": "Mengirim ke {count} penerima di latar belakang. {remaining} lainnya memerlukan pengiriman ulang.",
       "toastResumeFailed": "Tidak dapat melanjutkan: {error}",
       "unknownError": "Kesalahan tidak diketahui",
-      "unknownContact": "Tidak diketahui"
+      "unknownContact": "Tidak diketahui",
+      "rowsPerPage": "Baris per halaman",
+      "showing": "Menampilkan {start}-{end} dari {total}"
     },
     "new": {
       "title": "Siaran Baru",

@@ -65,7 +65,7 @@ import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds
 import { DEFAULT_CONTACT_SORT, nextContactSort, type ContactSort, type ContactSortColumn } from '@/lib/contacts/sort';
 import { SortableHead } from '@/components/ui/sortable-head';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE_OPTIONS = [50, 100, 200] as const;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
@@ -83,6 +83,7 @@ export default function ContactsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(50);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -136,8 +137,8 @@ export default function ContactsPage() {
     // act on rows the user can no longer see.
     setSelected(new Set());
 
-    const from = page * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
     const term = search.trim();
 
     let contactRows: Contact[];
@@ -152,7 +153,7 @@ export default function ContactsPage() {
       const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
         p_tag_ids: selectedTagIds,
         p_search: contactSearchPattern(term),
-        p_limit: PAGE_SIZE,
+        p_limit: pageSize,
         p_offset: from,
         p_sort_col: sort.column,
         p_sort_asc: sort.ascending,
@@ -181,7 +182,7 @@ export default function ContactsPage() {
       const { data, count: exactCount, error } = await query;
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       const pageInRange = error
-        ? pageAfterRangeError(page, PAGE_SIZE, error)
+        ? pageAfterRangeError(page, pageSize, error)
         : null;
       if (pageInRange !== null && pageInRange !== page) {
         setPage(pageInRange);
@@ -198,7 +199,7 @@ export default function ContactsPage() {
 
     setTotalCount(count);
 
-    const boundedPage = pageAfterShrink(page, count, PAGE_SIZE, countIsExact);
+    const boundedPage = pageAfterShrink(page, count, pageSize, countIsExact);
     if (contactRows.length === 0 && boundedPage !== page) {
       setPage(boundedPage);
       return;
@@ -233,7 +234,7 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, sort, tagsMap, t]);
+  }, [supabase, page, pageSize, search, selectedTagIds, sort, tagsMap, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -347,7 +348,7 @@ export default function ContactsPage() {
     setBulkDeleteOpen(false);
   }
 
-  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+  const totalPages = Math.ceil(totalCount / pageSize);
   const hasNext = page < totalPages - 1;
   const hasPrev = page > 0;
 
@@ -727,16 +728,31 @@ export default function ContactsPage() {
       </div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
+      {totalCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {t('showingPagination', {
-              start: page * PAGE_SIZE + 1,
-              end: Math.min((page + 1) * PAGE_SIZE, totalCount),
+              start: page * pageSize + 1,
+              end: Math.min((page + 1) * pageSize, totalCount),
               total: totalCount
             })}
           </p>
           <div className="flex items-center gap-1">
+            <label className="flex items-center gap-1.5 pr-2 text-xs text-muted-foreground">
+              {t('rowsPerPage')}
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
+                }}
+                className="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+              >
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
             <Button
               variant="outline"
               size="icon-sm"

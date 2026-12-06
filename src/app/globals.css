@@ -159,19 +159,19 @@ html[data-mode="light"] {
 
 /* ---- ACCENT: primary color ---- */
 
-/* Default: WhatsApp style (Abu 6 Des): brand #25D366 with WhatsApp's dark text #111B21 (8:1). */
+/* Default: WhatsApp style. Abu 7 Des: hijau tua WhatsApp #008069 dengan teks putih (5:1), bukan hijau terang + teks gelap. */
 :root,
 html[data-theme="whatsapp"] {
-  --primary: #25D366;
-  --primary-foreground: #111B21;
-  --primary-hover: #1DAA61;
-  --primary-soft: rgb(37 211 102 / 0.16);
-  --primary-soft-2: rgb(37 211 102 / 0.26);
-  --ring: #1DAA61;
-  --chart-1: #1DAA61;
-  --sidebar-primary: #25D366;
-  --sidebar-primary-foreground: #111B21;
-  --sidebar-ring: #1DAA61;
+  --primary: #008069;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #006B58;
+  --primary-soft: rgb(0 128 105 / 0.12);
+  --primary-soft-2: rgb(0 128 105 / 0.22);
+  --ring: #008069;
+  --chart-1: #008069;
+  --sidebar-primary: #008069;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-ring: #008069;
 }
 
 /* Chat surfaces: other themes reuse primary/muted; the WhatsApp theme copies WhatsApp's own bubbles. */
@@ -190,10 +190,10 @@ html[data-theme="whatsapp"] {
   --bubble-in-foreground: #111B21;
   --chat-bg: #EFEAE2;
 }
-/* WhatsApp's own text green: #25D366 text on white is 2:1, #008069 is 5:1. */
-html:not([data-mode="dark"]):not([data-theme]) .text-primary,
-html:not([data-mode="dark"])[data-theme="whatsapp"] .text-primary {
-  color: #008069;
+/* Mode gelap: #008069 sebagai teks kurang terang di latar gelap, pakai hijau WhatsApp terang. */
+html[data-mode="dark"]:not([data-theme]) .text-primary,
+html[data-mode="dark"][data-theme="whatsapp"] .text-primary {
+  color: #25D366;
 }
 html[data-mode="dark"]:not([data-theme]),
 html[data-mode="dark"][data-theme="whatsapp"] {
@@ -299,4 +299,44 @@ html:not([data-reveal-ready]) [data-reveal], [data-reveal].is-in { opacity: 1; t
 @media (prefers-reduced-motion: reduce) {
   [data-reveal] { opacity: 1; transform: none; transition: none; }
   .lp-hero-1, .lp-hero-2, .lp-hero-3, .lp-hero-4 { animation: none; }
+}
+
+/* Standar UI: semua yang bisa diklik berkursor tangan; select dan date seragam. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+summary,
+label[for],
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="date"]:not(:disabled),
+input[type="datetime-local"]:not(:disabled) {
+  cursor: pointer;
+}
+
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1rem;
+  padding-right: 2rem;
+}
+
+input[type="date"],
+input[type="datetime-local"] {
+  position: relative;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  margin-right: 0.125rem;
+}
+
+@keyframes nav-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
 }
