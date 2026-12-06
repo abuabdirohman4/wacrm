@@ -12,7 +12,8 @@
 //
 // Body:
 //   {
-//     "to": "+14155550123",                 // required, E.164
+//     "to": "+14155550123",                 // E.164 phone (required unless conversation_id is set)
+//     "conversation_id": "<uuid>",          // existing conversation id (alternative to "to")
 //     "type": "text",                        // text|template|image|video|document|audio (default: text)
 //     "text": "Hello!",                      // text body, or media caption
 //     "media_url": "https://…/file.pdf",     // required for image/video/document/audio
@@ -56,9 +57,20 @@ export async function POST(request: Request) {
       return fail('bad_request', 'Request body must be a JSON object', 400);
     }
 
+    if (
+      body.conversation_id !== undefined &&
+      body.conversation_id !== null &&
+      typeof body.conversation_id !== 'string'
+    ) {
+      return fail('bad_request', "'conversation_id' must be a string", 400);
+    }
+    const conversationIdInput =
+      typeof body.conversation_id === 'string'
+        ? body.conversation_id.trim()
+        : '';
     const to = typeof body.to === 'string' ? body.to.trim() : '';
-    if (!to) {
-      return fail('bad_request', "'to' is required", 400);
+    if (!to && !conversationIdInput) {
+      return fail('bad_request', "'to' or 'conversation_id' is required", 400);
     }
 
     const type = typeof body.type === 'string' ? body.type : 'text';
@@ -98,30 +110,44 @@ export async function POST(request: Request) {
       interactivePayload,
     });
 
-    // Find-or-create the conversation for this phone, then send. Both
-    // steps share `SendMessageError`, so one catch maps the whole
-    // pipeline to the envelope.
-    const resolved = await resolveConversationByPhone(
-      ctx.supabase,
-      ctx.accountId,
-      to,
-      typeof body.name === 'string' ? body.name : null
-    );
+    let targetConversationId: string;
+    let contactId: string | null = null;
+    let contactCreated = false;
 
-    if (resolved.conversationCreated) {
-      after(() =>
-        dispatchWebhookEvent(ctx.supabase, ctx.accountId, 'conversation.created', {
-          conversation_id: resolved.conversationId,
-          contact_id: resolved.contactId,
-        })
+    if (conversationIdInput) {
+      // Pakai conversation_id langsung; pemeriksaan kepemilikan akun ada di send core.
+      targetConversationId = conversationIdInput;
+    } else {
+      const resolved = await resolveConversationByPhone(
+        ctx.supabase,
+        ctx.accountId,
+        to,
+        typeof body.name === 'string' ? body.name : null
       );
+      targetConversationId = resolved.conversationId;
+      contactId = resolved.contactId;
+      contactCreated = resolved.contactCreated;
+
+      if (resolved.conversationCreated) {
+        after(() =>
+          dispatchWebhookEvent(
+            ctx.supabase,
+            ctx.accountId,
+            'conversation.created',
+            {
+              conversation_id: resolved.conversationId,
+              contact_id: resolved.contactId,
+            }
+          )
+        );
+      }
     }
 
     const result = await sendMessageToConversation(
       ctx.supabase,
       ctx.accountId,
       {
-        conversationId: resolved.conversationId,
+        conversationId: targetConversationId,
         messageType: type,
         contentText: typeof body.text === 'string' ? body.text : null,
         mediaUrl: typeof body.media_url === 'string' ? body.media_url : null,
@@ -136,6 +162,7 @@ export async function POST(request: Request) {
           typeof body.reply_to_message_id === 'string'
             ? body.reply_to_message_id
             : null,
+        allowWebQueue: true,
       }
     );
 
@@ -143,9 +170,9 @@ export async function POST(request: Request) {
       {
         message_id: result.messageId,
         whatsapp_message_id: result.whatsappMessageId,
-        conversation_id: resolved.conversationId,
-        contact_id: resolved.contactId,
-        contact_created: resolved.contactCreated,
+        conversation_id: targetConversationId,
+        contact_id: contactId,
+        contact_created: contactCreated,
       },
       201
     );

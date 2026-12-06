@@ -45,7 +45,7 @@ it. Grant the minimum.
 | -------------------- | ---------------------------------------- |
 | `messages:send`      | Send WhatsApp messages                   |
 | `messages:read`      | Read messages and delivery status        |
-| `messages:ingest`    | Record messages from another channel (no send) |
+| `messages:ingest`    | Record external messages and claim/report WhatsApp Web outbox |
 | `contacts:read`      | List and read contacts                   |
 | `contacts:write`     | Create and update contacts               |
 | `conversations:read` | List and read conversations              |
@@ -119,11 +119,18 @@ curl https://your-crm.example.com/api/v1/me \
 
 ### `POST /api/v1/messages`
 
-Send a WhatsApp message to a phone number. Scope: `messages:send`. You
-pass an **E.164 number**, not an internal id — the endpoint
-finds-or-creates the contact + conversation, then sends. An optional
-`name` names the contact only when this call creates it; an existing
-contact's name is never changed.
+Send a WhatsApp message to a phone number or an existing conversation.
+Scope: `messages:send`. Pass an **E.164 number** in `to` — the endpoint
+finds-or-creates the contact + conversation, then sends — or pass
+`conversation_id` (`<uuid>`) to target an existing conversation directly
+(skipping phone resolution; `contact_id` is `null` and `contact_created`
+is `false` in the response). An optional `name` names the contact only
+when `to` creates it; an existing contact's name is never changed.
+
+When no WhatsApp Cloud API connection is active, text messages sent via
+this endpoint (or the inbox composer) are queued to the WhatsApp Web
+outbox (`whatsapp_message_id` is `""`; non-text types return `400
+waweb_text_only`).
 
 `to` must start with `+` followed by the country code (`+14155550123`;
 spaces, dashes and parentheses between the digits are fine). A number
@@ -201,6 +208,54 @@ is the idempotency key: repeating it returns `200` with
 `"duplicate": true` and changes nothing. A new message returns `201`
 with `message_id`, `conversation_id`, `contact_id`, `contact_created`.
 `name` and `sent_at` are optional (`sent_at` defaults to now).
+
+### `GET /api/v1/messages/outbox`
+
+Atomically claims queued WhatsApp Web outbound messages for the caller's
+account with a 5-minute lease (`status = 'sending'`, up to 3 attempts
+before expiring as `failed` with `sewa_habis`). Scope: `messages:ingest`.
+Optional query parameter `?limit=` accepts an integer `1..5` (default `1`).
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "…",
+        "message_id": "…",
+        "conversation_id": "…",
+        "wa_lid": "123456789012345@lid",
+        "phone": "+6281234567890",
+        "name": "Jane Doe",
+        "text": "Halo kak"
+      }
+    ]
+  }
+}
+```
+
+### `POST /api/v1/messages/outbox/{id}`
+
+Reports delivery outcome for a claimed outbox item. Scope:
+`messages:ingest`.
+
+```jsonc
+// sent (external_id required, 1..200 chars)
+{ "status": "sent", "external_id": "true_6281234567890@c.us_3EB0ABC" }
+
+// failed (error must be one of the allowed codes)
+{ "status": "failed", "error": "chat_tidak_ketemu" }
+```
+
+Allowed `error` codes: `chat_tidak_ketemu`, `lid_tidak_cocok`,
+`tab_tidak_siap`, `bukan_nomor_bisnis`.
+
+On `sent`, any duplicate row already created by `/api/v1/messages/ingest`
+with `waweb:<external_id>` in the same conversation is removed before
+marking the queued message `sent`. Repeating `sent` with the same
+`external_id` returns `200` with `"duplicate": true`. Items not in
+`sending` state return `409 conflict`; unknown items return `404
+not_found`.
 
 ### `GET /api/v1/contacts`
 

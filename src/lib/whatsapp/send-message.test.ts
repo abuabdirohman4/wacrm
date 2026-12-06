@@ -198,6 +198,14 @@ vi.mock('@/lib/whatsapp/message-status-sync', () => ({
   applyPendingMessageStatuses,
 }));
 
+const queueWebMessage = vi.hoisted(() =>
+  vi.fn(async () => ({ messageId: 'queued-msg-1' }))
+);
+vi.mock('@/lib/whatsapp/waweb-outbox', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/whatsapp/waweb-outbox')>()),
+  queueWebMessage,
+}));
+
 interface CapturedWrites {
   message?: Record<string, unknown>;
   conversation?: Record<string, unknown>;
@@ -528,5 +536,44 @@ describe('sendMessageToConversation — statuses that beat the insert', () => {
       'acct-1',
       'wamid.text'
     );
+  });
+});
+
+describe('sendMessageToConversation — WhatsApp Web outbox queue', () => {
+  it('queues message via queueWebMessage and skips Meta when allowWebQueue is true and Cloud API is not configured', async () => {
+    queueWebMessage.mockClear();
+    const { sendTextMessage } = await import('@/lib/whatsapp/meta-api');
+    vi.mocked(sendTextMessage).mockClear();
+
+    const contact = { id: 'ct-1', phone: '', wa_lid: '12345@lid' };
+    const result = await sendMessageToConversation(
+      sendPathDb([], {}, contact),
+      'acct-1',
+      {
+        conversationId: 'cv-1',
+        messageType: 'text',
+        contentText: 'Halo dari CRM',
+        senderId: 'user-1',
+        allowWebQueue: true,
+      }
+    );
+
+    expect(result).toEqual({
+      messageId: 'queued-msg-1',
+      whatsappMessageId: '',
+    });
+    expect(queueWebMessage).toHaveBeenCalledTimes(1);
+    expect(queueWebMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      'acct-1',
+      {
+        conversationId: 'cv-1',
+        contact,
+        messageType: 'text',
+        contentText: 'Halo dari CRM',
+        senderId: 'user-1',
+      }
+    );
+    expect(vi.mocked(sendTextMessage)).not.toHaveBeenCalled();
   });
 });

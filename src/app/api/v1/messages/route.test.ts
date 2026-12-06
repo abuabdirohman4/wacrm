@@ -90,4 +90,64 @@ describe('POST /api/v1/messages', () => {
     expect(mocks.afterCallbacks).toHaveLength(0);
     expect(mocks.dispatchWebhookEvent).not.toHaveBeenCalled();
   });
+
+  it('sends directly to conversation_id with allowWebQueue without calling phone resolver', async () => {
+    mocks.sendMessageToConversation.mockResolvedValue({
+      messageId: 'm-queued',
+      whatsappMessageId: '',
+    });
+
+    const res = await POST(
+      new Request('https://x.test/api/v1/messages', {
+        method: 'POST',
+        body: JSON.stringify({
+          conversation_id: 'cv-99',
+          text: 'Halo dari draf',
+        }),
+      })
+    );
+
+    expect(res.status).toBe(201);
+    await expect(res.json()).resolves.toEqual({
+      data: {
+        message_id: 'm-queued',
+        whatsapp_message_id: '',
+        conversation_id: 'cv-99',
+        contact_id: null,
+        contact_created: false,
+      },
+    });
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.afterCallbacks).toHaveLength(0);
+    expect(mocks.dispatchWebhookEvent).not.toHaveBeenCalled();
+    expect(mocks.sendMessageToConversation).toHaveBeenCalledWith(
+      mocks.supabase,
+      'account-1',
+      expect.objectContaining({
+        conversationId: 'cv-99',
+        messageType: 'text',
+        contentText: 'Halo dari draf',
+        allowWebQueue: true,
+      })
+    );
+  });
+
+  it('returns 400 when neither to nor conversation_id is provided', async () => {
+    const res = await POST(
+      new Request('https://x.test/api/v1/messages', {
+        method: 'POST',
+        body: JSON.stringify({ text: 'Halo' }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({
+      error: {
+        code: 'bad_request',
+        message: "'to' or 'conversation_id' is required",
+      },
+    });
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.sendMessageToConversation).not.toHaveBeenCalled();
+  });
 });

@@ -49,6 +49,7 @@ import {
   templateContentText,
   templateHeaderMediaUrl,
 } from '@/lib/whatsapp/template-body';
+import { queueWebMessage } from '@/lib/whatsapp/waweb-outbox';
 
 export const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
 export const VALID_MESSAGE_TYPES = [
@@ -90,6 +91,8 @@ export interface SendMessageParams {
   interactivePayload?: InteractiveMessagePayload | null;
   replyToMessageId?: string | null;
   senderId?: string | null;
+  /** Hanya pemanggil yang mewakili manusia atau persetujuan Abu. */
+  allowWebQueue?: boolean;
 }
 
 export interface SendMessageResult {
@@ -237,6 +240,30 @@ export async function sendMessageToConversation(
   }
 
   const contact = conversation.contact;
+
+  if (params.allowWebQueue) {
+    const { data: cfg } = await db
+      .from('whatsapp_config')
+      .select('status, phone_number_id')
+      .eq('account_id', accountId)
+      .maybeSingle();
+    if (
+      !cfg ||
+      !cfg.phone_number_id ||
+      (cfg.status != null && cfg.status !== 'connected')
+    ) {
+      // Tanpa Cloud API: antre untuk diketik lewat WhatsApp Web.
+      const { messageId } = await queueWebMessage(db, accountId, {
+        conversationId,
+        contact,
+        messageType,
+        contentText,
+        senderId,
+      });
+      await pauseActiveFlowRuns(accountId, contact.id);
+      return { messageId, whatsappMessageId: '' };
+    }
+  }
 
   // A contact is addressable by phone number OR by business-scoped user
   // ID. Meta withholds the phone number for a customer who has adopted
@@ -526,6 +553,15 @@ export async function sendMessageToConversation(
 
   // Pause any active Flow run for this contact — the agent stepping in
   // is the strongest "yield, human is here" signal. Best-effort.
+  await pauseActiveFlowRuns(accountId, contact.id);
+
+  return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
+}
+
+async function pauseActiveFlowRuns(
+  accountId: string,
+  contactId: string
+): Promise<void> {
   try {
     const { error: pauseErr } = await supabaseAdmin()
       .from('flow_runs')
@@ -535,7 +571,7 @@ export async function sendMessageToConversation(
         end_reason: 'agent_replied',
       })
       .eq('account_id', accountId)
-      .eq('contact_id', contact.id)
+      .eq('contact_id', contactId)
       .eq('status', 'active');
     if (pauseErr) {
       console.error('[flows] pause-on-agent-send failed:', pauseErr.message);
@@ -546,6 +582,4 @@ export async function sendMessageToConversation(
       err instanceof Error ? err.message : err
     );
   }
-
-  return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
 }
