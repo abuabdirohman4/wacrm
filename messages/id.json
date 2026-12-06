@@ -2357,6 +2357,7 @@
     "haveAccount": "Saya sudah punya akun"
   },
   "Notifications": {
+    "viewAll": "Lihat semua",
     "assignedTitle": "Percakapan baru ditugaskan",
     "assignedBody": "{actor} menugaskan percakapan dengan {contact} kepada Anda",
     "unknownActor": "Seseorang",

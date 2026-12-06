@@ -2357,6 +2357,7 @@
     "haveAccount": "Já tenho uma conta"
   },
   "Notifications": {
+    "viewAll": "Ver todas",
     "assignedTitle": "Nova conversa atribuída",
     "assignedBody": "{actor} atribuiu a você uma conversa com {contact}",
     "unknownActor": "Alguém",

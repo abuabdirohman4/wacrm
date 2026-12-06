@@ -2357,6 +2357,7 @@
     "haveAccount": "I already have an account"
   },
   "Notifications": {
+    "viewAll": "View all",
     "assignedTitle": "New conversation assigned",
     "assignedBody": "{actor} assigned you a conversation with {contact}",
     "unknownActor": "Someone",

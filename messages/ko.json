@@ -2357,6 +2357,7 @@
     "haveAccount": "이미 계정이 있습니다"
   },
   "Notifications": {
+    "viewAll": "모두 보기",
     "assignedTitle": "새 대화가 배정되었습니다",
     "assignedBody": "{actor}님이 {contact}님과의 대화를 배정했습니다",
     "unknownActor": "누군가",

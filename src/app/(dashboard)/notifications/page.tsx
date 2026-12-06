@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { notificationText } from "@/lib/notifications/notification-text";
+import { fetchNotifications } from "@/lib/notifications/fetch-notifications";
 
 // Icon per notification type. Only one type exists today
 // (conversation_assigned) but this keeps future types a one-line add.
@@ -36,34 +37,15 @@ export default function NotificationsPage() {
 
   const load = useCallback(async () => {
     if (!accountId) return;
-    const supabase = createClient();
-    const { data, error: fetchErr } = await supabase
-      .from("notifications")
-      .select("*")
-      .eq("account_id", accountId)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (fetchErr) {
-      setError(fetchErr.message);
-      return;
+    try {
+      const list = await fetchNotifications(createClient(), accountId, 100);
+      setActorNames(list.actorNames);
+      setContactNames(list.contactNames);
+      setError(null);
+      setNotifications(list.rows);
+    } catch (err) {
+      setError((err as { message?: string }).message ?? String(err));
     }
-    const rows = (data ?? []) as Notification[];
-    const actorIds = [...new Set(rows.flatMap((row) => row.actor_user_id ? [row.actor_user_id] : []))];
-    const contactIds = [...new Set(rows.flatMap((row) => row.contact_id ? [row.contact_id] : []))];
-    // The database stores English notification copy. Resolve the structured
-    // references so the UI can translate it while preserving people's names.
-    const [actors, contacts] = await Promise.all([
-      actorIds.length
-        ? supabase.from("profiles").select("user_id, full_name").eq("account_id", accountId).in("user_id", actorIds)
-        : Promise.resolve({ data: [] }),
-      contactIds.length
-        ? supabase.from("contacts").select("id, name, phone").eq("account_id", accountId).in("id", contactIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-    setActorNames(Object.fromEntries((actors.data ?? []).map((row) => [row.user_id, row.full_name?.trim() || ""])));
-    setContactNames(Object.fromEntries((contacts.data ?? []).map((row) => [row.id, row.name?.trim() || row.phone || ""])));
-    setError(null);
-    setNotifications(rows);
   }, [accountId]);
 
   useEffect(() => {
