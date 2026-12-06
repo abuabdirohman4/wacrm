@@ -9,6 +9,13 @@ interface RecordedQuery {
 }
 
 const mocks = vi.hoisted(() => {
+  const upload = vi.fn();
+  const getPublicUrl = vi.fn();
+  const storageFrom = vi.fn(() => ({
+    upload,
+    getPublicUrl,
+  }));
+
   const state = {
     afterCallbacks: [] as Array<() => unknown>,
     requireApiKey: vi.fn(),
@@ -19,14 +26,21 @@ const mocks = vi.hoisted(() => {
     upsertRows: [{ id: 'msg-1' }] as Array<{ id: string }>,
     upsertError: null as unknown,
     rpc: vi.fn(async () => ({ data: null, error: null })),
+    upload,
+    getPublicUrl,
+    storageFrom,
     supabase: {} as {
       from: (table: string) => unknown;
       rpc: ReturnType<typeof vi.fn>;
+      storage: { from: (bucket: string) => unknown };
     },
   };
 
   state.supabase = {
     rpc: state.rpc,
+    storage: {
+      from: state.storageFrom,
+    },
     from: vi.fn((table: string) => {
       const record: RecordedQuery = { table, eqCalls: [] };
       state.queries.push(record);
@@ -103,11 +117,30 @@ function ingestRequest(body: Record<string, unknown>) {
   });
 }
 
+function ingestMultipartRequest(fields: Record<string, string | File>) {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    formData.append(key, value);
+  }
+  return new Request('https://x.test/api/v1/messages/ingest', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
 beforeEach(() => {
   mocks.afterCallbacks = [];
   mocks.queries = [];
   mocks.upsertRows = [{ id: 'msg-1' }];
   mocks.upsertError = null;
+
+  mocks.upload.mockReset();
+  mocks.upload.mockResolvedValue({ error: null });
+  mocks.getPublicUrl.mockReset();
+  mocks.getPublicUrl.mockReturnValue({
+    data: { publicUrl: 'https://x/a.jpg' },
+  });
+  mocks.storageFrom.mockClear();
 
   mocks.requireApiKey.mockReset();
   mocks.requireApiKey.mockResolvedValue({
@@ -406,5 +439,145 @@ describe('POST /api/v1/messages/ingest', () => {
     expect(json.error?.code).toBe('bad_request');
     expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
     expect(mocks.resolveConversationByWaLid).not.toHaveBeenCalled();
+  });
+
+  it('uploads multipart image without text (201), stores media_url, and bumps conversation with [foto]', async () => {
+    const res = await POST(
+      ingestMultipartRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'media-1',
+        media_type: 'image',
+        file: new File(['jpeg-bytes'], 'a.jpg', { type: 'image/jpeg' }),
+      })
+    );
+
+    expect(res.status).toBe(201);
+    expect(mocks.storageFrom).toHaveBeenCalledWith('chat-media');
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+
+    const [uploadPath, uploadBody, uploadOpts] = mocks.upload.mock.calls[0];
+    expect(uploadPath).toMatch(/^account-account-1\/waweb\//);
+    expect(uploadBody).toBeInstanceOf(Uint8Array);
+    expect(uploadOpts).toMatchObject({
+      contentType: 'image/jpeg',
+      cacheControl: '31536000',
+      upsert: true,
+    });
+
+    const msgQuery = mocks.queries.find((q) => q.table === 'messages');
+    expect(msgQuery?.upsertArgs?.[0]).toMatchObject({
+      conversation_id: 'cv1',
+      sender_type: 'customer',
+      content_type: 'image',
+      media_url: 'https://x/a.jpg',
+      content_text: null,
+      message_id: 'waweb:media-1',
+      status: 'delivered',
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('bump_conversation_on_inbound', {
+      p_conversation_id: 'cv1',
+      p_last_message_text: '[foto]',
+    });
+  });
+
+  it('stores sticker (image/webp) as content_type image and bumps with [stiker]', async () => {
+    const res = await POST(
+      ingestMultipartRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'stk-1',
+        media_type: 'sticker',
+        file: new File(['webp-bytes'], 's.webp', { type: 'image/webp' }),
+      })
+    );
+
+    expect(res.status).toBe(201);
+    const msgQuery = mocks.queries.find((q) => q.table === 'messages');
+    expect(msgQuery?.upsertArgs?.[0]).toMatchObject({
+      content_type: 'image',
+      media_url: 'https://x/a.jpg',
+      content_text: null,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith('bump_conversation_on_inbound', {
+      p_conversation_id: 'cv1',
+      p_last_message_text: '[stiker]',
+    });
+  });
+
+  it('returns 415 for disallowed MIME (application/zip) without calling upload or resolver', async () => {
+    const res = await POST(
+      ingestMultipartRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'zip-1',
+        media_type: 'document',
+        file: new File(['PK..'], 'archive.zip', { type: 'application/zip' }),
+      })
+    );
+
+    expect(res.status).toBe(415);
+    const json = await res.json();
+    expect(json.error?.code).toBe('unsupported_media_type');
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByWaLid).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when media_type is invalid', async () => {
+    const res = await POST(
+      ingestMultipartRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'bad-mt',
+        media_type: 'gif',
+        file: new File(['jpeg-bytes'], 'a.jpg', { type: 'image/jpeg' }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error?.code).toBe('bad_request');
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
+  });
+
+  it('returns 502 storage_error without upserting message when storage upload fails', async () => {
+    mocks.upload.mockResolvedValue({ error: { message: 'bucket offline' } });
+
+    const res = await POST(
+      ingestMultipartRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'err-1',
+        media_type: 'image',
+        file: new File(['jpeg-bytes'], 'a.jpg', { type: 'image/jpeg' }),
+      })
+    );
+
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toEqual({
+      error: {
+        code: 'storage_error',
+        message: 'Failed to store media',
+      },
+    });
+    expect(mocks.queries.find((q) => q.table === 'messages')).toBeUndefined();
+  });
+
+  it('still returns 400 when JSON request omits text', async () => {
+    const res = await POST(
+      ingestRequest({
+        phone: '+6281234567890',
+        direction: 'in',
+        external_id: 'no-text',
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error?.code).toBe('bad_request');
+    expect(mocks.resolveConversationByPhone).not.toHaveBeenCalled();
   });
 });

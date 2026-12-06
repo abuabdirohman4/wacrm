@@ -209,6 +209,19 @@ is the idempotency key: repeating it returns `200` with
 with `message_id`, `conversation_id`, `contact_id`, `contact_created`.
 `name` and `sent_at` are optional (`sent_at` defaults to now).
 
+To ingest a media attachment (photo, video, sticker, voice note, or document), send `multipart/form-data` with the same fields plus `file` (up to **16 MB**) and `media_type` (`image`, `video`, `audio`, `document`, or `sticker`); `text` becomes an optional caption (`sticker` is stored as an image with `content_type: "image"`, and a `document` without a caption falls back to the uploaded filename). Allowed MIME types match the `chat-media` bucket: `image/png`, `image/jpeg`, `image/webp`, `video/mp4`, `video/3gpp`, `audio/ogg`, `audio/mpeg`, `audio/aac`, `audio/mp4`, `audio/amr`, `application/pdf`, `text/plain`, and Microsoft Office documents (`application/msword`, `application/vnd.ms-excel`, `application/vnd.ms-powerpoint`, and the `.docx`/`.xlsx`/`.pptx` OpenXML types). Oversized files return `413 payload_too_large`, disallowed MIME types return `415 unsupported_media_type`, and storage failures return `502 storage_error`.
+
+```bash
+curl -X POST https://your-crm.example.com/api/v1/messages/ingest \
+  -H "Authorization: Bearer wacrm_live_xxx" \
+  -F "phone=+6281234567890" \
+  -F "direction=in" \
+  -F "external_id=false_6281234567890@c.us_3EB0DEF" \
+  -F "media_type=image" \
+  -F "text=Bukti transfer" \
+  -F "file=@receipt.jpg;type=image/jpeg"
+```
+
 ### `GET /api/v1/messages/outbox`
 
 Atomically claims queued WhatsApp Web outbound messages for the caller's
