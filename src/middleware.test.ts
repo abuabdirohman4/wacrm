@@ -138,3 +138,18 @@ describe("middleware — every dashboard route requires a session", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 });
+
+describe("middleware — open sign-up is closed", () => {
+  it("sends a signed-out visitor from /signup to /login", async () => {
+    mockUser = null;
+    const res = await middleware(new NextRequest("https://app.test/signup"));
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+
+  it("lets an invited person reach /signup", async () => {
+    mockUser = null;
+    const res = await middleware(new NextRequest("https://app.test/signup?invite=abc"));
+    expect(res.headers.get("location")).toBeNull();
+  });
+});
