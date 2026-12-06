@@ -287,3 +287,16 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
+/* Landing page: scroll reveal + hero entrance + floating phone (all off with reduced motion). */
+[data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; transition-delay: var(--d, 0ms); }
+html:not([data-reveal-ready]) [data-reveal], [data-reveal].is-in { opacity: 1; transform: none; }
+@keyframes lp-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes lp-float { 50% { transform: translateY(-8px); } }
+.lp-hero-1 { animation: lp-in .7s ease both; }
+.lp-hero-2 { animation: lp-in .7s .12s ease both; }
+.lp-hero-3 { animation: lp-in .7s .24s ease both; }
+.lp-hero-4 { animation: lp-in .8s .3s ease both, lp-float 6s 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .lp-hero-1, .lp-hero-2, .lp-hero-3, .lp-hero-4 { animation: none; }
+}
