@@ -368,6 +368,9 @@ export default function ContactsPage() {
     setPage(0);
   }
 
+  // Kolom perusahaan disembunyikan bila tak satu pun kontak di halaman ini punya isinya.
+  const showCompany = contacts.some((c) => c.company);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -582,7 +585,9 @@ export default function ContactsPage() {
               <SortableHead direction={dirOf('name')} onSort={() => sortBy('name')}>{t('tableColumns.name')}</SortableHead>
               <SortableHead direction={dirOf('phone')} onSort={() => sortBy('phone')}>{t('tableColumns.phone')}</SortableHead>
               <SortableHead direction={dirOf('email')} onSort={() => sortBy('email')} className="hidden md:table-cell">{t('tableColumns.email')}</SortableHead>
-              <SortableHead direction={dirOf('company')} onSort={() => sortBy('company')} className="hidden lg:table-cell">{t('tableColumns.company')}</SortableHead>
+              {showCompany && (
+                <SortableHead direction={dirOf('company')} onSort={() => sortBy('company')} className="hidden lg:table-cell">{t('tableColumns.company')}</SortableHead>
+              )}
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
               <SortableHead direction={dirOf('created_at')} onSort={() => sortBy('created_at')} className="hidden lg:table-cell">{t('tableColumns.createdAt')}</SortableHead>
               <TableHead className="text-muted-foreground w-12" />
@@ -645,11 +650,13 @@ export default function ContactsPage() {
                     {contact.phone}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email || <span className="text-muted-foreground">-</span>}
+                    {contact.email}
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
-                    {contact.company || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
+                  {showCompany && (
+                    <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
+                      {contact.company}
+                    </TableCell>
+                  )}
                   <TableCell className="hidden md:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {contact.tags && contact.tags.length > 0 ? (
