@@ -62,6 +62,8 @@ import {
   contactSearchPattern,
 } from '@/lib/contacts/search-filter';
 import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds';
+import { DEFAULT_CONTACT_SORT, nextContactSort, type ContactSort, type ContactSortColumn } from '@/lib/contacts/sort';
+import { SortableHead } from '@/components/ui/sortable-head';
 
 const PAGE_SIZE = 25;
 
@@ -84,6 +86,7 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [sort, setSort] = useState<ContactSort>(DEFAULT_CONTACT_SORT);
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -151,6 +154,8 @@ export default function ContactsPage() {
         p_search: contactSearchPattern(term),
         p_limit: PAGE_SIZE,
         p_offset: from,
+        p_sort_col: sort.column,
+        p_sort_asc: sort.ascending,
       });
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       if (error) {
@@ -166,7 +171,8 @@ export default function ContactsPage() {
       let query = supabase
         .from('contacts')
         .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
+        .order(sort.column, { ascending: sort.ascending, nullsFirst: false })
+        .order('id')
         .range(from, to);
 
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
@@ -227,7 +233,7 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, sort, tagsMap, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -242,6 +248,13 @@ export default function ContactsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContacts();
   }, [fetchContacts]);
+
+  function sortBy(column: ContactSortColumn) {
+    setSort((prev) => nextContactSort(prev, column));
+    setPage(0);
+  }
+  const dirOf = (column: ContactSortColumn) =>
+    sort.column === column ? (sort.ascending ? 'asc' : 'desc') : null;
 
   function openAddForm() {
     setEditContact(null);
@@ -561,12 +574,12 @@ export default function ContactsPage() {
                   aria-label={t('selectAllOnPage')}
                 />
               </TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
+              <SortableHead direction={dirOf('name')} onSort={() => sortBy('name')}>{t('tableColumns.name')}</SortableHead>
+              <SortableHead direction={dirOf('phone')} onSort={() => sortBy('phone')}>{t('tableColumns.phone')}</SortableHead>
+              <SortableHead direction={dirOf('email')} onSort={() => sortBy('email')} className="hidden md:table-cell">{t('tableColumns.email')}</SortableHead>
+              <SortableHead direction={dirOf('company')} onSort={() => sortBy('company')} className="hidden lg:table-cell">{t('tableColumns.company')}</SortableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.createdAt')}</TableHead>
+              <SortableHead direction={dirOf('created_at')} onSort={() => sortBy('created_at')} className="hidden lg:table-cell">{t('tableColumns.createdAt')}</SortableHead>
               <TableHead className="text-muted-foreground w-12" />
             </TableRow>
           </TableHeader>
