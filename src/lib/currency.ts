@@ -13,7 +13,7 @@
 import { getT } from "@/lib/i18n/translate";
 
 /** App-wide fallback when no account/deal currency is available. */
-export const DEFAULT_CURRENCY = "USD";
+export const DEFAULT_CURRENCY = "IDR";
 
 export interface CurrencyOption {
   /** ISO-4217 code, e.g. "USD". Stored verbatim in the DB. */
@@ -70,7 +70,7 @@ export function formatCurrency(
   const code = (currency || DEFAULT_CURRENCY).trim();
   const amount = Number(value) || 0;
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(code === "IDR" ? "id-ID" : undefined, {
       style: "currency",
       currency: code,
       minimumFractionDigits: 0,
@@ -95,6 +95,7 @@ export function formatCurrencyShort(
   currency: string = DEFAULT_CURRENCY,
 ): string {
   const code = currency || DEFAULT_CURRENCY;
+  if (code === "IDR") return `Rp ${formatCompactRupiah(value)}`;
   const symbol = CURRENCIES.find((c) => c.code === code)?.symbol ?? `${code} `;
   return `${symbol}${formatCompactNumber(value)}`;
 }
@@ -109,4 +110,15 @@ export function formatCompactNumber(value: number): string {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
   return v.toFixed(0);
+}
+
+/** Ringkas ala Indonesia: 1.500 → "1,5 rb", 2.500.000 → "2,5 jt", 3e9 → "3 M". */
+function formatCompactRupiah(value: number): string {
+  const v = Number(value || 0);
+  const fmt = (n: number, unit: string) =>
+    `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(n)} ${unit}`;
+  if (v >= 1_000_000_000) return fmt(v / 1_000_000_000, "M");
+  if (v >= 1_000_000) return fmt(v / 1_000_000, "jt");
+  if (v >= 1_000) return fmt(v / 1_000, "rb");
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(v);
 }
