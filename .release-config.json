@@ -1,0 +1,12 @@
+{
+  "projectName": "Better CRM",
+  "projectDescription": "CRM WhatsApp: kotak masuk, kontak bertahap, siaran, data pesanan Formulir.",
+  "versionFile": "package.json",
+  "artifacts": {
+    "changelog": "docs/marketing/changelog.md",
+    "features": null,
+    "readme": null,
+    "social": null
+  },
+  "language": "id"
+}
