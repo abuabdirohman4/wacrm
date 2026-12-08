@@ -785,41 +785,36 @@ function TasksPageInner() {
   }
 
   function renderPreviewTable(rows: CsContact[], listKind: ListKind) {
+    const sort = taskSorts[listKind];
+    const dirOf = (col: TaskSortColumn) =>
+      sort.column === col ? (sort.ascending ? 'asc' : 'desc') : null;
+    const head = (col: TaskSortColumn, label: string) => (
+      <SortableHead direction={dirOf(col)} onSort={() => handleSortList(listKind, col)}>
+        {label}
+      </SortableHead>
+    );
+    const showStop = listKind === 'unpaid' || listKind === 'followup';
     return (
       <div className="overflow-hidden rounded-lg border border-border">
         <Table>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="text-muted-foreground">
-                {t('columns.name')}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t('columns.phone')}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t('columns.stage')}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t('columns.orderAt')}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t('columns.followup')}
-              </TableHead>
-              {(listKind === 'unpaid' || listKind === 'followup') && (
-                <TableHead className="text-muted-foreground">
-                  {t('columns.followupCount')}
-                </TableHead>
-              )}
-              <TableHead className="text-muted-foreground">
-                {t('columns.testimoni')}
-              </TableHead>
+              {head('name', t('columns.name'))}
+              {head('phone', t('columns.phone'))}
+              {head('stage', t('columns.stage'))}
+              {head('order_at', t('columns.orderAt'))}
+              {head('followup_at', t('columns.followup'))}
+              {showStop && head('followup_count', t('columns.followupCount'))}
+              {head('testimoni_status', t('columns.testimoni'))}
               <TableHead className="text-muted-foreground">
                 {t('columns.actions')}
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.slice(0, 10).map((contact) => renderTaskRow(contact, listKind))}
+            {sortCsContacts(rows, sort)
+              .slice(0, 10)
+              .map((contact) => renderTaskRow(contact, listKind))}
           </TableBody>
         </Table>
       </div>
