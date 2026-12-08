@@ -1,16 +1,41 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
 import { formatCurrency } from '@/lib/currency';
+import { cn } from '@/lib/utils';
+import { format, isToday, isYesterday } from 'date-fns';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactTag, ContactNote, CustomField, ContactCustomValue, Deal, MessageTemplate } from '@/types';
+import type {
+  Contact,
+  Tag,
+  ContactTag,
+  ContactNote,
+  CustomField,
+  ContactCustomValue,
+  Deal,
+  Message,
+  MessageTemplate,
+} from '@/types';
+import { MessageBubble } from '@/components/inbox/message-bubble';
+import { buildReplyPreview } from '@/components/inbox/reply-quote';
 import {
   TemplatePicker,
   type TemplateSendValues,
 } from '@/components/inbox/template-picker';
+import {
+  matchMessageTemplate,
+  templateNamesInMessages,
+} from '@/lib/whatsapp/template-message-view';
 import {
   Sheet,
   SheetContent,
@@ -39,11 +64,208 @@ import {
   X,
   DollarSign,
   LayoutTemplate,
+  MessageSquare,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { ContactCsCard } from '@/components/contacts/contact-cs-card';
+
+const CHAT_PAGE_SIZE = 200;
+const CHAT_BG_CLASSES =
+  "bg-[var(--chat-bg)] bg-[url('/inbox-doodle.svg')] bg-repeat";
+
+function groupChatMessagesByDate(messages: Message[]) {
+  const groups: { date: string; messages: Message[] }[] = [];
+  let currentDate = '';
+
+  for (const msg of messages) {
+    const parsed = new Date(msg.created_at);
+    const day = Number.isNaN(parsed.getTime())
+      ? msg.created_at
+      : format(parsed, 'yyyy-MM-dd');
+    if (day !== currentDate) {
+      currentDate = day;
+      groups.push({ date: msg.created_at, messages: [msg] });
+    } else {
+      groups[groups.length - 1].messages.push(msg);
+    }
+  }
+
+  return groups;
+}
+
+function formatChatDateSeparator(
+  dateStr: string,
+  todayLabel: string,
+  yesterdayLabel: string,
+  locale: string
+): string {
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  if (isToday(date)) return todayLabel;
+  if (isYesterday(date)) return yesterdayLabel;
+  return date.toLocaleDateString(locale, {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+interface ChatHistoryPanelProps {
+  messages: Message[];
+  loading: boolean;
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  contactName: string;
+  sentTemplates: MessageTemplate[];
+}
+
+function ChatHistoryPanel({
+  messages,
+  loading,
+  hasOlder,
+  loadingOlder,
+  onLoadOlder,
+  contactName,
+  sentTemplates,
+}: ChatHistoryPanelProps) {
+  const t = useTranslations('Contacts.detailView');
+  const tQuote = useTranslations('Inbox.replyQuote');
+  const locale = useLocale();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollAnchorRef = useRef<{
+    scrollHeight: number;
+    scrollTop: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const anchor = scrollAnchorRef.current;
+    scrollAnchorRef.current = null;
+    if (anchor) {
+      el.scrollTop = el.scrollHeight - anchor.scrollHeight + anchor.scrollTop;
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const messagesById = useMemo(() => {
+    const map = new Map<string, Message>();
+    for (const m of messages) map.set(m.id, m);
+    return map;
+  }, [messages]);
+
+  const groups = useMemo(() => groupChatMessagesByDate(messages), [messages]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-1 items-center justify-center py-8">
+        <Loader2 className="size-5 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (messages.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+        <MessageSquare className="size-8 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">{t('chatTab.empty')}</p>
+      </div>
+    );
+  }
+
+  const handleLoadOlderClick = () => {
+    const el = scrollRef.current;
+    if (el) {
+      scrollAnchorRef.current = {
+        scrollHeight: el.scrollHeight,
+        scrollTop: el.scrollTop,
+      };
+    }
+    onLoadOlder();
+  };
+
+  return (
+    <div
+      ref={scrollRef}
+      className={cn('flex-1 min-h-0 overflow-y-auto px-4 py-4', CHAT_BG_CLASSES)}
+    >
+      <div className="space-y-4">
+        {hasOlder && (
+          <div className="flex justify-center">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLoadOlderClick}
+              disabled={loadingOlder}
+            >
+              {loadingOlder ? t('chatTab.loadingOlder') : t('chatTab.loadOlder')}
+            </Button>
+          </div>
+        )}
+        {groups.map((group) => (
+          <div key={group.date}>
+            <div className="mb-3 flex items-center justify-center">
+              <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                {formatChatDateSeparator(
+                  group.date,
+                  t('chatTab.today'),
+                  t('chatTab.yesterday'),
+                  locale
+                )}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {group.messages.map((msg) => {
+                const isOutbound =
+                  msg.sender_type === 'agent' || msg.sender_type === 'bot';
+                const parent = msg.reply_to_message_id
+                  ? messagesById.get(msg.reply_to_message_id)
+                  : null;
+                const reply = parent
+                  ? {
+                      authorLabel:
+                        parent.sender_type === 'agent' ||
+                        parent.sender_type === 'bot'
+                          ? t('chatTab.you')
+                          : contactName,
+                      preview: buildReplyPreview(parent, tQuote),
+                    }
+                  : null;
+
+                return (
+                  <div
+                    key={msg.id}
+                    className={cn(
+                      'flex w-full',
+                      isOutbound ? 'justify-end' : 'justify-start'
+                    )}
+                  >
+                    <div className="min-w-0 max-w-[82%]">
+                      <MessageBubble
+                        message={msg}
+                        template={
+                          msg.content_type === 'template'
+                            ? matchMessageTemplate(msg, sentTemplates)
+                            : null
+                        }
+                        reply={reply}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -100,6 +322,15 @@ export function ContactDetailView({
   // Deals tab
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loadingDeals, setLoadingDeals] = useState(false);
+
+  // Chat history tab (read-only)
+  const [chatConvIds, setChatConvIds] = useState<string[]>([]);
+  const [chatMessages, setChatMessages] = useState<Message[]>([]);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [hasOlderChat, setHasOlderChat] = useState(false);
+  const [loadingOlderChat, setLoadingOlderChat] = useState(false);
+  const [chatRefreshTick, setChatRefreshTick] = useState(0);
+  const [sentTemplates, setSentTemplates] = useState<MessageTemplate[]>([]);
 
   const fetchContact = useCallback(async () => {
     if (!contactId) return;
@@ -193,6 +424,124 @@ export function ContactDetailView({
       fetchDeals();
     }
   }, [open, contactId, fetchContact, fetchTags, fetchNotes, fetchCustomFields, fetchDeals]);
+
+  useEffect(() => {
+    if (!open || !contactId) return;
+
+    let cancelled = false;
+
+    (async () => {
+      setLoadingChat(true);
+
+      const { data: convRows, error: convError } = await supabase
+        .from('conversations')
+        .select('id')
+        .eq('contact_id', contactId)
+        .order('last_message_at', { ascending: false });
+
+      if (cancelled) return;
+
+      if (convError || !convRows || convRows.length === 0) {
+        setChatConvIds([]);
+        setChatMessages([]);
+        setHasOlderChat(false);
+        setLoadingChat(false);
+        return;
+      }
+
+      const convIds = convRows.map((row) => row.id as string);
+      setChatConvIds(convIds);
+
+      const baseQuery = supabase.from('messages').select('*');
+      const filteredQuery =
+        convIds.length === 1
+          ? baseQuery.eq('conversation_id', convIds[0])
+          : baseQuery.in('conversation_id', convIds);
+
+      const { data: msgRows, error: msgError } = await filteredQuery
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(CHAT_PAGE_SIZE);
+
+      if (cancelled) return;
+
+      if (msgError || !msgRows) {
+        setChatMessages([]);
+        setHasOlderChat(false);
+      } else {
+        const newestPage = (msgRows as Message[]).slice().reverse();
+        setChatMessages(newestPage);
+        setHasOlderChat(newestPage.length === CHAT_PAGE_SIZE);
+      }
+      setLoadingChat(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, contactId, supabase, chatRefreshTick]);
+
+  const loadOlderChat = useCallback(async () => {
+    const oldest = chatMessages[0];
+    if (chatConvIds.length === 0 || !oldest || loadingOlderChat) return;
+    setLoadingOlderChat(true);
+    try {
+      const baseQuery = supabase.from('messages').select('*');
+      const filteredQuery =
+        chatConvIds.length === 1
+          ? baseQuery.eq('conversation_id', chatConvIds[0])
+          : baseQuery.in('conversation_id', chatConvIds);
+
+      const { data: msgRows, error } = await filteredQuery
+        .lte('created_at', oldest.created_at)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(CHAT_PAGE_SIZE);
+
+      if (error || !msgRows) {
+        setHasOlderChat(false);
+        return;
+      }
+
+      const olderPage = (msgRows as Message[]).slice().reverse();
+      const knownIds = new Set(chatMessages.map((m) => m.id));
+      const uniqueOlder = olderPage.filter((m) => !knownIds.has(m.id));
+      setHasOlderChat(
+        olderPage.length === CHAT_PAGE_SIZE && uniqueOlder.length > 0
+      );
+      if (uniqueOlder.length > 0) {
+        setChatMessages((prev) => [...uniqueOlder, ...prev]);
+      }
+    } finally {
+      setLoadingOlderChat(false);
+    }
+  }, [chatConvIds, chatMessages, loadingOlderChat, supabase]);
+
+  const sentTemplateNames = useMemo(
+    () => templateNamesInMessages(chatMessages).join('\n'),
+    [chatMessages]
+  );
+
+  useEffect(() => {
+    if (!sentTemplateNames) return;
+
+    let cancelled = false;
+
+    (async () => {
+      const { data, error } = await supabase
+        .from('message_templates')
+        .select('*')
+        .in('name', sentTemplateNames.split('\n'));
+
+      if (!cancelled && !error) {
+        setSentTemplates((data as MessageTemplate[]) ?? []);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sentTemplateNames, supabase]);
 
   async function copyPhone() {
     if (!contact) return;
@@ -372,6 +721,7 @@ export function ContactDetailView({
       }
 
       toast.success(t('toastTemplateSent', { name: template.name }));
+      setChatRefreshTick((n) => n + 1);
     } catch (err) {
       const reason = err instanceof Error ? err.message : t('networkError');
       toast.error(t('toastTemplateFailed', { reason }));
@@ -465,34 +815,40 @@ export function ContactDetailView({
 
             {/* Tabs */}
             <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3">
+              <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3 max-w-[calc(100%-2rem)] shrink-0 flex-nowrap overflow-x-auto justify-start gap-0.5 group-data-horizontal/tabs:h-auto">
                 <TabsTrigger
                   value="details"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.details')}
                 </TabsTrigger>
                 <TabsTrigger
+                  value="chat"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
+                >
+                  {t('tabs.chatHistory')}
+                </TabsTrigger>
+                <TabsTrigger
                   value="tags"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.tags')}
                 </TabsTrigger>
                 <TabsTrigger
                   value="notes"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.notes')}
                 </TabsTrigger>
                 <TabsTrigger
                   value="custom"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.custom')}
                 </TabsTrigger>
                 <TabsTrigger
                   value="deals"
-                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                  className="flex-none py-1 data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.deals')}
                 </TabsTrigger>
@@ -548,7 +904,33 @@ export function ContactDetailView({
                     )}
                     {t('saveChangesBtn')}
                   </Button>
+
+                  <ContactCsCard
+                    contact={contact}
+                    onUpdated={() => {
+                      void fetchContact();
+                      onUpdated();
+                    }}
+                  />
                 </div>
+              </TabsContent>
+
+              {/* Chat History Tab (read-only) */}
+              <TabsContent
+                value="chat"
+                className="flex-1 flex flex-col min-h-0 border-t border-border/50"
+              >
+                <ChatHistoryPanel
+                  messages={chatMessages}
+                  loading={loadingChat}
+                  hasOlder={hasOlderChat}
+                  loadingOlder={loadingOlderChat}
+                  onLoadOlder={() => void loadOlderChat()}
+                  contactName={
+                    contact.name || contactHandle(contact) || t('unnamed')
+                  }
+                  sentTemplates={sentTemplates}
+                />
               </TabsContent>
 
               {/* Tags Tab */}

@@ -36,6 +36,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
+import { ContactCsCard } from "@/components/contacts/contact-cs-card";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -56,14 +57,15 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const [savingTags, setSavingTags] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  const [freshContact, setFreshContact] = useState<Contact | null>(null);
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
 
     const supabase = createClient();
 
-    // Fetch deals, notes, and tags in parallel
-    const [dealsRes, notesRes, tagsRes, allTagsRes] = await Promise.all([
+    // Fetch deals, notes, tags, and fresh contact fields in parallel
+    const [dealsRes, notesRes, tagsRes, allTagsRes, contactRes] = await Promise.all([
       supabase
         .from("deals")
         .select("*, stage:pipeline_stages(*)")
@@ -79,11 +81,17 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
         .select("id, tag_id, tags(*)")
         .eq("contact_id", contact.id),
       supabase.from("tags").select("*").order("name"),
+      supabase
+        .from("contacts")
+        .select("*")
+        .eq("id", contact.id)
+        .maybeSingle(),
     ]);
 
     if (dealsRes.data) setDeals(dealsRes.data);
     if (notesRes.data) setNotes(notesRes.data);
     if (allTagsRes.data) setAllTags(allTagsRes.data as Tag[]);
+    if (contactRes.data) setFreshContact(contactRes.data as Contact);
     if (tagsRes.data) {
       const mapped = tagsRes.data
         .filter((ct: Record<string, unknown>) => ct.tags)
@@ -170,7 +178,9 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     );
   }
 
-  const displayName = contact.name || contactHandle(contact);
+  const activeContact =
+    freshContact && freshContact.id === contact.id ? freshContact : contact;
+  const displayName = activeContact.name || contactHandle(activeContact);
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
@@ -309,6 +319,17 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               )}
             </div>
           </div>
+
+          {/* Divider */}
+          <div className="my-4 border-t border-border" />
+
+          {/* CS Card */}
+          <ContactCsCard
+            contact={activeContact}
+            onUpdated={() => {
+              void fetchContactData();
+            }}
+          />
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />

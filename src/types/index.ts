@@ -96,6 +96,8 @@ export interface AccountInvitation {
   accepted_by_user_id: string | null;
 }
 
+export type TestimoniStatus = 'diminta' | 'membalas' | 'diizinkan' | 'ditolak';
+
 export interface Contact {
   id: string;
   user_id: string;
@@ -119,6 +121,14 @@ export interface Contact {
   email?: string;
   company?: string;
   avatar_url?: string;
+  order_at?: string | null;
+  order_total?: number | null;
+  followup_at?: string | null;
+  testimoni_status?: TestimoniStatus | null;
+  testimoni_at?: string | null;
+  utm_source?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
   created_at: string;
   updated_at: string;
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the

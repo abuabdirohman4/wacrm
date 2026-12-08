@@ -20,6 +20,7 @@
     "title": "Better CRM",
     "primaryNav": "기본 메뉴",
     "dashboard": "대시보드",
+    "tasks": "CS Tasks",
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
@@ -45,6 +46,7 @@
   },
   "Header": {
     "dashboard": "대시보드",
+    "tasks": "CS Tasks",
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
@@ -626,6 +628,7 @@
     "detailView": {
       "tabs": {
         "details": "상세 정보",
+        "chatHistory": "채팅 기록",
         "activity": "활동",
         "notes": "메모",
         "custom": "커스텀 필드",
@@ -668,6 +671,14 @@
       "tagsTab": {
         "clickTagDesc": "태그를 클릭해 이 연락처에 추가하거나 제거하세요.",
         "noTagsAvailable": "사용 가능한 태그가 없습니다. 설정에서 태그를 만드세요."
+      },
+      "chatTab": {
+        "empty": "가져온 채팅이 없습니다",
+        "today": "오늘",
+        "yesterday": "어제",
+        "you": "나",
+        "loadOlder": "이전 메시지 불러오기",
+        "loadingOlder": "불러오는 중…"
       },
       "sendTemplateBtn": "템플릿 보내기",
       "saveChangesBtn": "변경 사항 저장",
@@ -3003,5 +3014,90 @@
     "showing": "전체 {total}개 중 {start}-{end}",
     "prev": "이전 페이지",
     "next": "다음 페이지"
+  },
+  "CsTasks": {
+    "title": "CS Tasks",
+    "subtitle": "Customers to contact today and sales follow-ups.",
+    "loading": "Loading CS tasks...",
+    "loadFailed": "Failed to load CS tasks.",
+    "unnamed": "Unnamed",
+    "viewAll": "View all",
+    "tabs": {
+      "today": "Today",
+      "unpaid": "Unpaid",
+      "followup": "Follow-up",
+      "testimoni": "Request testimonial",
+      "prospects": "Prospects",
+      "origins": "Buyer origins"
+    },
+    "sections": {
+      "unpaid": "Unpaid",
+      "followup": "Follow-up",
+      "testimoni": "Request testimonial"
+    },
+    "columns": {
+      "name": "Name",
+      "phone": "Phone",
+      "stage": "Stage",
+      "offered": "Offered",
+      "orderAt": "Order date",
+      "followup": "Follow-up",
+      "testimoni": "Testimonial",
+      "actions": "Actions"
+    },
+    "testimoniStatus": {
+      "empty": "Empty",
+      "diminta": "Requested",
+      "membalas": "Replied",
+      "diizinkan": "Approved",
+      "ditolak": "Declined"
+    },
+    "actions": {
+      "openWa": "Open WA",
+      "followup": "Follow-up",
+      "followupTomorrow": "Tomorrow",
+      "followup3Days": "3 days",
+      "followup7Days": "7 days",
+      "followupClear": "Clear",
+      "testimoni": "Testimonial",
+      "markOffered": "Mark offered",
+      "createOfferedTagHint": "Create tag 'ditawari '<'product>' in Settings"
+    },
+    "empty": {
+      "today": "No tasks today",
+      "section": "No contacts in this list.",
+      "unpaid": "No unpaid customers.",
+      "followup": "No follow-ups scheduled for today.",
+      "testimoni": "No customers due for a testimonial request.",
+      "prospects": "No paid customers in prospects yet.",
+      "origins": "No buyer origin data yet."
+    },
+    "toast": {
+      "followupSaved": "Follow-up date saved.",
+      "followupCleared": "Follow-up date cleared.",
+      "testimoniSaved": "Testimonial status updated.",
+      "offeredUpdated": "Offered tag updated.",
+      "saveFailed": "Failed to save changes."
+    },
+    "origins": {
+      "noUtm": "(no UTM)",
+      "columns": {
+        "campaign": "Campaign",
+        "content": "Ad",
+        "source": "Source",
+        "contacts": "Contacts",
+        "paid": "Paid",
+        "conversion": "Conversion",
+        "revenue": "Revenue"
+      }
+    },
+    "card": {
+      "title": "CS",
+      "orderInfo": "Order date & total",
+      "followupLabel": "Follow-up",
+      "clearFollowup": "Clear",
+      "testimoniLabel": "Testimonial",
+      "adOriginLabel": "Ad origin"
+    }
   }
 }

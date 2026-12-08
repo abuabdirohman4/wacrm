@@ -20,6 +20,7 @@
     "title": "Better CRM",
     "primaryNav": "Utama",
     "dashboard": "Dasbor",
+    "tasks": "Tugas CS",
     "inbox": "Kotak Masuk",
     "notifications": "Notifikasi",
     "contacts": "Kontak",
@@ -45,6 +46,7 @@
   },
   "Header": {
     "dashboard": "Dasbor",
+    "tasks": "Tugas CS",
     "inbox": "Kotak Masuk",
     "notifications": "Notifikasi",
     "contacts": "Kontak",
@@ -626,6 +628,7 @@
     "detailView": {
       "tabs": {
         "details": "Detail",
+        "chatHistory": "Riwayat chat",
         "activity": "Aktivitas",
         "notes": "Catatan",
         "custom": "Kolom Kustom",
@@ -668,6 +671,14 @@
       "tagsTab": {
         "clickTagDesc": "Klik tag untuk menambahkan atau menghapusnya dari kontak ini.",
         "noTagsAvailable": "Tidak ada tag tersedia. Buat tag di Pengaturan."
+      },
+      "chatTab": {
+        "empty": "Belum ada chat yang diimpor",
+        "today": "Hari ini",
+        "yesterday": "Kemarin",
+        "you": "Anda",
+        "loadOlder": "Muat pesan lama",
+        "loadingOlder": "Memuat…"
       },
       "sendTemplateBtn": "Kirim templat",
       "saveChangesBtn": "Simpan Perubahan",
@@ -3003,5 +3014,90 @@
     "showing": "Menampilkan {start}-{end} dari {total} entri",
     "prev": "Halaman sebelumnya",
     "next": "Halaman berikutnya"
+  },
+  "CsTasks": {
+    "title": "Tugas CS",
+    "subtitle": "Daftar pelanggan yang perlu dihubungi hari ini dan tindak lanjut penjualan.",
+    "loading": "Memuat tugas CS...",
+    "loadFailed": "Gagal memuat data tugas CS.",
+    "unnamed": "Tanpa nama",
+    "viewAll": "Lihat semua",
+    "tabs": {
+      "today": "Hari ini",
+      "unpaid": "Belum bayar",
+      "followup": "Follow-up",
+      "testimoni": "Minta testimoni",
+      "prospects": "Calon pembeli",
+      "origins": "Asal pembeli"
+    },
+    "sections": {
+      "unpaid": "Belum bayar",
+      "followup": "Follow-up",
+      "testimoni": "Minta testimoni"
+    },
+    "columns": {
+      "name": "Nama",
+      "phone": "Telepon",
+      "stage": "Tahap",
+      "offered": "Ditawari",
+      "orderAt": "Tanggal order",
+      "followup": "Follow-up",
+      "testimoni": "Testimoni",
+      "actions": "Aksi"
+    },
+    "testimoniStatus": {
+      "empty": "Kosong",
+      "diminta": "Diminta",
+      "membalas": "Membalas",
+      "diizinkan": "Diizinkan",
+      "ditolak": "Ditolak"
+    },
+    "actions": {
+      "openWa": "Buka WA",
+      "followup": "Follow-up",
+      "followupTomorrow": "Besok",
+      "followup3Days": "3 hari",
+      "followup7Days": "7 hari",
+      "followupClear": "Hapus",
+      "testimoni": "Testimoni",
+      "markOffered": "Tandai ditawari",
+      "createOfferedTagHint": "Buat tag 'ditawari '<'produk>' di Pengaturan"
+    },
+    "empty": {
+      "today": "Tidak ada tugas hari ini",
+      "section": "Tidak ada kontak dalam daftar ini.",
+      "unpaid": "Tidak ada pelanggan yang belum bayar.",
+      "followup": "Tidak ada jadwal follow-up untuk hari ini.",
+      "testimoni": "Belum ada pembeli yang waktunya diminta testimoni.",
+      "prospects": "Belum ada pembeli lunas di daftar calon pembeli.",
+      "origins": "Belum ada data asal pembeli."
+    },
+    "toast": {
+      "followupSaved": "Jadwal follow-up disimpan.",
+      "followupCleared": "Jadwal follow-up dihapus.",
+      "testimoniSaved": "Status testimoni diperbarui.",
+      "offeredUpdated": "Tag penawaran diperbarui.",
+      "saveFailed": "Gagal menyimpan perubahan."
+    },
+    "origins": {
+      "noUtm": "(tanpa UTM)",
+      "columns": {
+        "campaign": "Kampanye",
+        "content": "Iklan",
+        "source": "Sumber",
+        "contacts": "Kontak",
+        "paid": "Lunas",
+        "conversion": "Konversi",
+        "revenue": "Omzet"
+      }
+    },
+    "card": {
+      "title": "CS",
+      "orderInfo": "Tanggal order & total",
+      "followupLabel": "Follow-up",
+      "clearFollowup": "Hapus",
+      "testimoniLabel": "Testimoni",
+      "adOriginLabel": "Asal iklan"
+    }
   }
 }
