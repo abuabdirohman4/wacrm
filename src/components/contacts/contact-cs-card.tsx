@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { ListChecks, Loader2, Trash2 } from 'lucide-react';
+import { ListChecks, Loader2, Play, StopCircle, Trash2 } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -12,7 +12,7 @@ import type { Contact, TestimoniStatus } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatRupiah, TESTIMONI_STATUSES } from '@/lib/cs/tasks';
+import { formatRupiah, MAX_FOLLOWUPS, TESTIMONI_STATUSES } from '@/lib/cs/tasks';
 
 interface ContactCsCardProps {
   contact: Contact;
@@ -39,6 +39,7 @@ export function ContactCsCard({ contact, onUpdated }: ContactCsCardProps) {
 
   const [savingFollowup, setSavingFollowup] = useState(false);
   const [savingTestimoni, setSavingTestimoni] = useState(false);
+  const [savingStop, setSavingStop] = useState(false);
   const [followupDraft, setFollowupDraft] = useState<{
     contactId: string;
     base: string;
@@ -99,6 +100,31 @@ export function ContactCsCard({ contact, onUpdated }: ContactCsCardProps) {
       toast.error(t('toast.saveFailed'));
     } finally {
       setSavingFollowup(false);
+    }
+  }
+
+  async function saveStopped(stop: boolean) {
+    if (!effectiveAccountId) return;
+    setSavingStop(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from('contacts')
+        .update({
+          followup_stopped_at: stop ? nowIso : null,
+          ...(stop ? { followup_at: null } : {}),
+          updated_at: nowIso,
+        })
+        .eq('id', contact.id)
+        .eq('account_id', effectiveAccountId);
+
+      if (error) throw error;
+      toast.success(stop ? t('toast.followupStopped') : t('toast.followupResumed'));
+      onUpdated?.();
+    } catch {
+      toast.error(t('toast.saveFailed'));
+    } finally {
+      setSavingStop(false);
     }
   }
 
@@ -192,6 +218,38 @@ export function ContactCsCard({ contact, onUpdated }: ContactCsCardProps) {
             {t('card.clearFollowup')}
           </Button>
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {t('card.followupCount')}:{' '}
+          <span className="font-medium tabular-nums text-foreground">
+            {contact.followup_count ?? 0}/{MAX_FOLLOWUPS}
+          </span>
+          {contact.followup_stopped_at && (
+            <span className="ml-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">
+              {t('stoppedChip')}
+            </span>
+          )}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!canEdit || savingStop}
+          onClick={() => void saveStopped(!contact.followup_stopped_at)}
+        >
+          {savingStop ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : contact.followup_stopped_at ? (
+            <Play className="size-3.5" />
+          ) : (
+            <StopCircle className="size-3.5" />
+          )}
+          {contact.followup_stopped_at
+            ? t('actions.resume')
+            : t('actions.stop')}
+        </Button>
       </div>
 
       <div className="space-y-1.5">

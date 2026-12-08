@@ -3,24 +3,39 @@ import type { Tag } from '@/types';
 import {
   addDaysWibDate,
   buildBuyerOriginReport,
+  buildTestimoniWave,
+  buildTodayTasks,
   buildWaMeUrl,
+  computeNextFollowup,
   DEFAULT_ORIGIN_SORT,
+  filterByFollowupStatus,
   filterFollowupContacts,
   filterProspectContacts,
   filterTestimoniContacts,
+  filterTodayFollowupContacts,
+  filterTodayUnpaidContacts,
   filterUnpaidContacts,
   formatRupiah,
   getContactStageTag,
+  getNextTestimoniWaveDate,
   getOfferedTags,
   getTestimoniCutoffDateWib,
   getTestimoniCutoffIso,
+  getTestimoniWaveCutoffDateWib,
   getTodayWibDate,
   hasAnyStage,
   isFollowupDue,
+  isFollowupDueToday,
+  isNumericUtmValue,
   isOfferedTagName,
   isTestimoniOrderDue,
+  isUnpaidDueToday,
+  MAX_FOLLOWUPS,
   parseStageFromTagName,
+  resolveUtmDisplay,
   sortBuyerOriginRows,
+  TESTIMONI_WAVE_GAP_DAYS,
+  TESTIMONI_WAVE_SIZE,
   type CsContact,
 } from './tasks';
 
@@ -256,5 +271,241 @@ describe('filter daftar tugas CS, tautan WA, dan laporan Asal pembeli', () => {
         revenue: 200000,
       },
     ]);
+  });
+});
+
+describe('Putaran 3 — aturan jatuh tempo Hari ini, gelombang testimoni, batas 3 follow-up, dan label UTM', () => {
+  const now = new Date('2026-12-08T01:00:00.000Z'); // 2026-12-08 08:00 WIB
+  const tag3 = makeTag('t3', '3 order belum dibayar');
+  const tag5 = makeTag('t5', '5 lunas');
+
+  it('menyaring Belum bayar jatuh tempo di tab Hari ini (baru, jatuh tempo, dijadwalkan nanti, 3/3, berhenti)', () => {
+    const brandNew = makeContact('u-new', {
+      tags: [tag3],
+      order_at: '2026-12-08T00:30:00Z',
+      followup_at: null,
+      followup_count: 0,
+      followup_stopped_at: null,
+    });
+    const dueToday = makeContact('u-due', {
+      tags: [tag3],
+      order_at: '2026-12-05T00:00:00Z',
+      followup_at: '2026-12-08',
+      followup_count: 1,
+      followup_stopped_at: null,
+    });
+    const scheduledLater = makeContact('u-later', {
+      tags: [tag3],
+      order_at: '2026-12-06T00:00:00Z',
+      followup_at: '2026-12-10',
+      followup_count: 1,
+      followup_stopped_at: null,
+    });
+    const maxedOut = makeContact('u-max', {
+      tags: [tag3],
+      order_at: '2026-12-02T00:00:00Z',
+      followup_at: null,
+      followup_count: 3,
+      followup_stopped_at: null,
+    });
+    const stopped = makeContact('u-stop', {
+      tags: [tag3],
+      order_at: '2026-12-01T00:00:00Z',
+      followup_at: '2026-12-07',
+      followup_count: 2,
+      followup_stopped_at: '2026-12-07T04:00:00Z',
+    });
+
+    expect(isUnpaidDueToday(brandNew, now)).toBe(true);
+    expect(isUnpaidDueToday(dueToday, now)).toBe(true);
+    expect(isUnpaidDueToday(scheduledLater, now)).toBe(false);
+    expect(isUnpaidDueToday(maxedOut, now)).toBe(false);
+    expect(isUnpaidDueToday(stopped, now)).toBe(false);
+
+    const list = [brandNew, dueToday, scheduledLater, maxedOut, stopped];
+    // Tab penuh Belum bayar tetap memuat semuanya
+    expect(filterUnpaidContacts(list).map((c) => c.id)).toEqual([
+      'u-stop',
+      'u-max',
+      'u-due',
+      'u-later',
+      'u-new',
+    ]);
+    // Tab Hari ini hanya menampilkan yang jatuh tempo dan belum berhenti
+    expect(filterTodayUnpaidContacts(list, now).map((c) => c.id)).toEqual([
+      'u-due',
+      'u-new',
+    ]);
+  });
+
+  it('menyaring Follow-up Hari ini tanpa yang berhenti serta memfilter Aktif / Berhenti / Semua', () => {
+    const activeDue = makeContact('f-active', {
+      followup_at: '2026-12-08',
+      followup_count: 1,
+      followup_stopped_at: null,
+    });
+    const future = makeContact('f-future', {
+      followup_at: '2026-12-09',
+      followup_count: 1,
+      followup_stopped_at: null,
+    });
+    const stopped = makeContact('f-stopped', {
+      followup_at: null,
+      followup_count: 3,
+      followup_stopped_at: '2026-12-07T10:00:00Z',
+    });
+
+    expect(isFollowupDueToday(activeDue, now)).toBe(true);
+    expect(isFollowupDueToday(future, now)).toBe(false);
+    expect(isFollowupDueToday(stopped, now)).toBe(false);
+
+    const all = [activeDue, future, stopped];
+    expect(filterTodayFollowupContacts(all, now).map((c) => c.id)).toEqual([
+      'f-active',
+    ]);
+
+    const fullTab = filterFollowupContacts(all, now);
+    expect(filterByFollowupStatus(fullTab, 'active').map((c) => c.id)).toEqual([
+      'f-active',
+    ]);
+    expect(filterByFollowupStatus(fullTab, 'stopped').map((c) => c.id)).toEqual([
+      'f-stopped',
+    ]);
+    expect(filterByFollowupStatus(fullTab, 'all').map((c) => c.id)).toEqual([
+      'f-active',
+      'f-stopped',
+    ]);
+  });
+
+  it('mengatur gelombang testimoni (tanpa gelombang aktif -> maks 3 terlama, ada gelombang aktif -> terkunci, batas 2 hari WIB)', () => {
+    expect(TESTIMONI_WAVE_SIZE).toBe(3);
+    expect(TESTIMONI_WAVE_GAP_DAYS).toBe(2);
+    expect(getTestimoniWaveCutoffDateWib(now)).toBe('2026-12-06');
+
+    const k1 = makeContact('k1', {
+      tags: [tag5],
+      order_at: '2026-11-25T08:00:00+07:00',
+      testimoni_status: null,
+    });
+    const k2 = makeContact('k2', {
+      tags: [tag5],
+      order_at: '2026-11-26T08:00:00+07:00',
+      testimoni_status: null,
+    });
+    const k3 = makeContact('k3', {
+      tags: [tag5],
+      order_at: '2026-11-27T08:00:00+07:00',
+      testimoni_status: null,
+    });
+    const k4 = makeContact('k4', {
+      tags: [tag5],
+      order_at: '2026-11-28T08:00:00+07:00',
+      testimoni_status: null,
+    });
+    const candidates = [k4, k2, k1, k3];
+
+    // 1. Tanpa gelombang aktif (atau status sudah membalas/diizinkan): buka 3 kandidat terlama
+    const openWave = buildTestimoniWave(
+      candidates,
+      [
+        {
+          testimoni_status: 'membalas',
+          testimoni_at: '2026-12-08T00:30:00+07:00',
+        },
+      ],
+      now
+    );
+    expect(openWave.nextWaveDate).toBeNull();
+    expect(openWave.rows.map((c) => c.id)).toEqual(['k1', 'k2', 'k3']);
+
+    // 2. Batas 2 hari WIB: diminta pada 2026-12-06 23:59:59 WIB (2026-12-06T16:59:59Z) -> genap 2 hari di WIB -> boleh buka
+    expect(
+      getNextTestimoniWaveDate(
+        [
+          {
+            testimoni_status: 'diminta',
+            testimoni_at: '2026-12-06T16:59:59.000Z',
+          },
+        ],
+        now
+      )
+    ).toBeNull();
+
+    // 3. Batas 2 hari WIB: diminta pada 2026-12-07 00:00:00 WIB (2026-12-06T17:00:00Z, masih 6 Des UTC tapi sudah 7 Des WIB)
+    //    -> baru 1 hari lalu di WIB -> terkunci sampai 2026-12-09
+    const lockedYesterdayWib = buildTestimoniWave(
+      candidates,
+      [
+        {
+          testimoni_status: 'diminta',
+          testimoni_at: '2026-12-06T17:00:00.000Z',
+        },
+      ],
+      now
+    );
+    expect(lockedYesterdayWib.rows).toEqual([]);
+    expect(lockedYesterdayWib.nextWaveDate).toBe('2026-12-09');
+
+    // 4. Ada gelombang aktif hari ini (8 Des WIB) -> gelombang berikut 10 Des
+    const lockedTodayWib = buildTodayTasks(
+      {
+        unpaid: [],
+        followup: [],
+        testimoni: candidates,
+        activeRequests: [
+          {
+            testimoni_status: 'diminta',
+            testimoni_at: '2026-12-07T03:00:00.000Z',
+          },
+          {
+            testimoni_status: 'diminta',
+            testimoni_at: '2026-12-08T00:30:00.000Z',
+          },
+        ],
+      },
+      now
+    );
+    expect(lockedTodayWib.testimoniWave.rows).toEqual([]);
+    expect(lockedTodayWib.testimoniWave.nextWaveDate).toBe('2026-12-10');
+  });
+
+  it('menerapkan batas MAX_FOLLOWUPS = 3 pada aksi Sudah follow-up', () => {
+    expect(MAX_FOLLOWUPS).toBe(3);
+
+    // Follow-up ke-1 dan ke-2 menjadwalkan hari ini + 2 hari (10 Des WIB)
+    expect(computeNextFollowup(0, now)).toEqual({
+      followup_count: 1,
+      followup_at: '2026-12-10',
+      reachedMax: false,
+    });
+    expect(computeNextFollowup(1, now)).toEqual({
+      followup_count: 2,
+      followup_at: '2026-12-10',
+      reachedMax: false,
+    });
+
+    // Follow-up ke-3 mencapai MAX_FOLLOWUPS -> followup_at dikosongkan (null)
+    expect(computeNextFollowup(2, now)).toEqual({
+      followup_count: 3,
+      followup_at: null,
+      reachedMax: true,
+    });
+  });
+
+  it('mengenali nilai UTM numerik dan menampilkan label UTM tanpa mengubah pengelompokan mentah', () => {
+    expect(isNumericUtmValue('12021455889900')).toBe(true);
+    expect(isNumericUtmValue('  987654  ')).toBe(true);
+    expect(isNumericUtmValue('promo-desember')).toBe(false);
+    expect(isNumericUtmValue('(tanpa UTM)')).toBe(false);
+    expect(isNumericUtmValue('')).toBe(false);
+
+    const labels = { '12021455889900': 'Kampanye Gajian Desember' };
+    expect(resolveUtmDisplay('12021455889900', labels, '(tanpa UTM)')).toBe(
+      'Kampanye Gajian Desember'
+    );
+    expect(resolveUtmDisplay('video-1', labels, '(tanpa UTM)')).toBe('video-1');
+    expect(resolveUtmDisplay('(tanpa UTM)', labels, '(tanpa UTM)')).toBe(
+      '(tanpa UTM)'
+    );
   });
 });

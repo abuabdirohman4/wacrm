@@ -124,6 +124,8 @@ export interface Contact {
   order_at?: string | null;
   order_total?: number | null;
   followup_at?: string | null;
+  followup_count?: number;
+  followup_stopped_at?: string | null;
   testimoni_status?: TestimoniStatus | null;
   testimoni_at?: string | null;
   utm_source?: string | null;
@@ -134,6 +136,13 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+}
+
+export interface UtmLabel {
+  account_id: string;
+  utm_value: string;
+  label: string;
+  updated_at: string;
 }
 
 export interface Tag {

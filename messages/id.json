@@ -3043,7 +3043,8 @@
       "orderAt": "Tanggal order",
       "followup": "Follow-up",
       "testimoni": "Testimoni",
-      "actions": "Aksi"
+      "actions": "Aksi",
+      "followupCount": "Follow-up ke"
     },
     "testimoniStatus": {
       "empty": "Kosong",
@@ -3061,7 +3062,10 @@
       "followupClear": "Hapus",
       "testimoni": "Testimoni",
       "markOffered": "Tandai ditawari",
-      "createOfferedTagHint": "Buat tag 'ditawari '<'produk>' di Pengaturan"
+      "createOfferedTagHint": "Buat tag 'ditawari '<'produk>' di Pengaturan",
+      "doneFollowup": "Sudah follow-up",
+      "stop": "Berhenti",
+      "resume": "Lanjutkan"
     },
     "empty": {
       "today": "Tidak ada tugas hari ini",
@@ -3077,7 +3081,11 @@
       "followupCleared": "Jadwal follow-up dihapus.",
       "testimoniSaved": "Status testimoni diperbarui.",
       "offeredUpdated": "Tag penawaran diperbarui.",
-      "saveFailed": "Gagal menyimpan perubahan."
+      "saveFailed": "Gagal menyimpan perubahan.",
+      "followupDone": "Follow-up dihitung.",
+      "followupStopped": "Follow-up dihentikan.",
+      "followupResumed": "Follow-up dilanjutkan.",
+      "labelSaved": "Nama tersimpan."
     },
     "origins": {
       "noUtm": "(tanpa UTM)",
@@ -3089,7 +3097,11 @@
         "paid": "Lunas",
         "conversion": "Konversi",
         "revenue": "Omzet"
-      }
+      },
+      "labelPlaceholder": "Nama kampanye/iklan",
+      "saveLabel": "Simpan",
+      "cancelLabel": "Batal",
+      "nameIt": "Beri nama"
     },
     "card": {
       "title": "CS",
@@ -3097,7 +3109,22 @@
       "followupLabel": "Follow-up",
       "clearFollowup": "Hapus",
       "testimoniLabel": "Testimoni",
-      "adOriginLabel": "Asal iklan"
+      "adOriginLabel": "Asal iklan",
+      "followupCount": "Follow-up ke"
+    },
+    "stoppedChip": "Berhenti",
+    "waveNext": "Gelombang berikut {date}",
+    "statusFilter": {
+      "active": "Aktif",
+      "stopped": "Berhenti",
+      "all": "Semua"
+    },
+    "dashboard": {
+      "title": "Tugas CS hari ini",
+      "unpaid": "Belum bayar",
+      "followup": "Follow-up",
+      "testimoni": "Minta testimoni",
+      "open": "Buka Tugas CS"
     }
   }
 }

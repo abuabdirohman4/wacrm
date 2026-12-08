@@ -18,9 +18,11 @@ import {
   ExternalLink,
   ListChecks,
   Loader2,
+  Pencil,
   Star,
   Tag as TagIcon,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -50,28 +52,42 @@ import { SortableHead } from '@/components/ui/sortable-head';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import {
   addDaysWibDate,
+  buildTestimoniWave,
   buildWaMeUrl,
+  computeNextFollowup,
   DEFAULT_ORIGIN_SORT,
   fetchAccountTags,
+  fetchActiveTestimoniRequests,
   fetchBuyerOriginReport,
   fetchFollowupTasks,
   fetchProspectTasks,
   fetchTestimoniTasks,
   fetchUnpaidTasks,
+  fetchUtmLabels,
+  filterByFollowupStatus,
+  filterTodayFollowupContacts,
+  filterTodayUnpaidContacts,
   formatRupiah,
   getContactStageTag,
   getOfferedTags,
+  isFollowupStopped,
+  isNumericUtmValue,
+  MAX_FOLLOWUPS,
   nextOriginSort,
   nextTaskSort,
+  resolveUtmDisplay,
+  saveUtmLabel,
   sortBuyerOriginRows,
   sortCsContacts,
   TESTIMONI_STATUSES,
   type BuyerOriginRow,
   type CsContact,
+  type FollowupStatusFilter,
   type OriginSort,
   type OriginSortColumn,
   type TaskSort,
   type TaskSortColumn,
+  type TestimoniWaveResult,
 } from '@/lib/cs/tasks';
 
 const TASK_TABS = [
@@ -85,6 +101,7 @@ const TASK_TABS = [
 
 type TaskTab = (typeof TASK_TABS)[number];
 type ListKind = 'unpaid' | 'followup' | 'testimoni' | 'prospects';
+type StatusKind = 'unpaid' | 'followup';
 type PagedTab = ListKind | 'origins';
 
 function resolveTab(raw: string | null): TaskTab {
@@ -169,6 +186,17 @@ function TasksPageInner() {
   const [prospectList, setProspectList] = useState<CsContact[]>([]);
   const [originRows, setOriginRows] = useState<BuyerOriginRow[]>([]);
   const [accountTags, setAccountTags] = useState<Tag[]>([]);
+  const [activeRequests, setActiveRequests] = useState<
+    Pick<CsContact, 'testimoni_status' | 'testimoni_at'>[]
+  >([]);
+  const [utmLabels, setUtmLabels] = useState<Record<string, string>>({});
+  const [statusFilter, setStatusFilter] = useState<
+    Record<StatusKind, FollowupStatusFilter>
+  >({ unpaid: 'active', followup: 'active' });
+  const [editingUtm, setEditingUtm] = useState<{
+    value: string;
+    draft: string;
+  } | null>(null);
 
   const [pageSize, setPageSize] = useState<number>(50);
   const [pages, setPages] = useState<Record<PagedTab, number>>(INITIAL_PAGES);
@@ -193,6 +221,8 @@ function TasksPageInner() {
         setProspectList([]);
         setOriginRows([]);
         setAccountTags([]);
+        setActiveRequests([]);
+        setUtmLabels({});
         setLoading(false);
         return;
       }
@@ -202,7 +232,16 @@ function TasksPageInner() {
 
       try {
         const now = new Date();
-        const [unpaid, followup, testimoni, prospects, origins, tags] =
+        const [
+          unpaid,
+          followup,
+          testimoni,
+          prospects,
+          origins,
+          tags,
+          requests,
+          labels,
+        ] =
           await Promise.all([
             fetchUnpaidTasks(supabase, accountId),
             fetchFollowupTasks(supabase, accountId, now),
@@ -210,6 +249,8 @@ function TasksPageInner() {
             fetchProspectTasks(supabase, accountId),
             fetchBuyerOriginReport(supabase, accountId, noUtmLabel),
             fetchAccountTags(supabase, accountId),
+            fetchActiveTestimoniRequests(supabase, accountId, now),
+            fetchUtmLabels(supabase, accountId),
           ]);
 
         if (seq !== fetchSeq.current) return;
@@ -219,6 +260,8 @@ function TasksPageInner() {
         setProspectList(prospects);
         setOriginRows(origins);
         setAccountTags(tags);
+        setActiveRequests(requests);
+        setUtmLabels(labels);
       } catch {
         if (seq !== fetchSeq.current) return;
         toast.error(t('loadFailed'));
@@ -240,6 +283,21 @@ function TasksPageInner() {
     () => getOfferedTags(accountTags),
     [accountTags]
   );
+
+  const todayUnpaid = useMemo(
+    () => filterTodayUnpaidContacts(unpaidList),
+    [unpaidList]
+  );
+  const todayFollowup = useMemo(
+    () => filterTodayFollowupContacts(followupList),
+    [followupList]
+  );
+  const wave: TestimoniWaveResult = useMemo(
+    () => buildTestimoniWave(testimoniList, activeRequests),
+    [testimoniList, activeRequests]
+  );
+  const todayTotal =
+    todayUnpaid.length + todayFollowup.length + wave.rows.length;
 
   function goTab(next: TaskTab) {
     const params = new URLSearchParams(searchParams.toString());
@@ -296,6 +354,72 @@ function TasksPageInner() {
       toast.success(
         nextDate ? t('toast.followupSaved') : t('toast.followupCleared')
       );
+      await loadAll({ silent: true });
+    } catch {
+      toast.error(t('toast.saveFailed'));
+    } finally {
+      markSaving(key, false);
+    }
+  }
+
+  async function handleDoneFollowup(contact: CsContact) {
+    if (!accountId) return;
+    const key = `${contact.id}:followup`;
+    markSaving(key, true);
+    try {
+      const next = computeNextFollowup(contact.followup_count);
+      const { error } = await supabase
+        .from('contacts')
+        .update({
+          followup_count: next.followup_count,
+          followup_at: next.followup_at,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', contact.id)
+        .eq('account_id', accountId);
+      if (error) throw error;
+      toast.success(t('toast.followupDone'));
+      await loadAll({ silent: true });
+    } catch {
+      toast.error(t('toast.saveFailed'));
+    } finally {
+      markSaving(key, false);
+    }
+  }
+
+  async function handleSetStopped(contact: CsContact, stop: boolean) {
+    if (!accountId) return;
+    const key = `${contact.id}:followup`;
+    markSaving(key, true);
+    try {
+      const nowIso = new Date().toISOString();
+      const { error } = await supabase
+        .from('contacts')
+        .update({
+          followup_stopped_at: stop ? nowIso : null,
+          ...(stop ? { followup_at: null } : {}),
+          updated_at: nowIso,
+        })
+        .eq('id', contact.id)
+        .eq('account_id', accountId);
+      if (error) throw error;
+      toast.success(stop ? t('toast.followupStopped') : t('toast.followupResumed'));
+      await loadAll({ silent: true });
+    } catch {
+      toast.error(t('toast.saveFailed'));
+    } finally {
+      markSaving(key, false);
+    }
+  }
+
+  async function handleSaveUtmLabel() {
+    if (!accountId || !editingUtm) return;
+    const key = `utm:${editingUtm.value}`;
+    markSaving(key, true);
+    try {
+      await saveUtmLabel(supabase, accountId, editingUtm.value, editingUtm.draft);
+      toast.success(t('toast.labelSaved'));
+      setEditingUtm(null);
       await loadAll({ silent: true });
     } catch {
       toast.error(t('toast.saveFailed'));
@@ -370,9 +494,17 @@ function TasksPageInner() {
     const showTestimoniAction =
       listKind === 'testimoni' || listKind === 'prospects';
     const showOfferedColumn = listKind === 'prospects';
+    const showStopColumns = listKind === 'unpaid' || listKind === 'followup';
+    const stopped = isFollowupStopped(contact);
 
     return (
-      <TableRow key={contact.id} className="border-border hover:bg-muted/50">
+      <TableRow
+        key={contact.id}
+        className={cn(
+          'border-border hover:bg-muted/50',
+          stopped && 'opacity-60'
+        )}
+      >
         <TableCell className="font-medium text-foreground">
           <button
             type="button"
@@ -385,6 +517,11 @@ function TasksPageInner() {
               </span>
             )}
           </button>
+          {showStopColumns && stopped && (
+            <span className="ml-2 inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {t('stoppedChip')}
+            </span>
+          )}
         </TableCell>
         <TableCell className="font-mono text-xs text-muted-foreground">
           {contact.phone}
@@ -426,6 +563,11 @@ function TasksPageInner() {
         <TableCell className="text-xs text-muted-foreground">
           {formatCalendarDate(contact.followup_at, locale)}
         </TableCell>
+        {showStopColumns && (
+          <TableCell className="text-xs tabular-nums text-muted-foreground">
+            {contact.followup_count ?? 0}/{MAX_FOLLOWUPS}
+          </TableCell>
+        )}
         <TableCell className="text-xs text-muted-foreground">
           {contact.testimoni_status
             ? t(`testimoniStatus.${contact.testimoni_status}`)
@@ -447,6 +589,35 @@ function TasksPageInner() {
               <Button variant="outline" size="sm" disabled>
                 <ExternalLink className="size-3.5" />
                 {t('actions.openWa')}
+              </Button>
+            )}
+
+            {showStopColumns && !stopped && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!canEdit || savingFollowup}
+                onClick={() => void handleDoneFollowup(contact)}
+              >
+                {savingFollowup ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Check className="size-3.5" />
+                )}
+                {t('actions.doneFollowup')}
+              </Button>
+            )}
+            {showStopColumns && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!canEdit || savingFollowup}
+                onClick={() => void handleSetStopped(contact, !stopped)}
+              >
+                {savingFollowup && (
+                  <Loader2 className="size-3.5 animate-spin" />
+                )}
+                {stopped ? t('actions.resume') : t('actions.stop')}
               </Button>
             )}
 
@@ -634,6 +805,11 @@ function TasksPageInner() {
               <TableHead className="text-muted-foreground">
                 {t('columns.followup')}
               </TableHead>
+              {(listKind === 'unpaid' || listKind === 'followup') && (
+                <TableHead className="text-muted-foreground">
+                  {t('columns.followupCount')}
+                </TableHead>
+              )}
               <TableHead className="text-muted-foreground">
                 {t('columns.testimoni')}
               </TableHead>
@@ -656,7 +832,11 @@ function TasksPageInner() {
     emptyMessage: string
   ) {
     const sort = taskSorts[listKind];
-    const sorted = sortCsContacts(rows, sort);
+    const showStop = listKind === 'unpaid' || listKind === 'followup';
+    const filtered = showStop
+      ? filterByFollowupStatus(rows, statusFilter[listKind])
+      : rows;
+    const sorted = sortCsContacts(filtered, sort);
     const maxPage = Math.max(0, Math.ceil(sorted.length / pageSize) - 1);
     const currentPage = Math.min(pages[listKind], maxPage);
     const pageRows = sorted.slice(
@@ -666,7 +846,7 @@ function TasksPageInner() {
     const dirOf = (col: TaskSortColumn) =>
       sort.column === col ? (sort.ascending ? 'asc' : 'desc') : null;
     const showOffered = listKind === 'prospects';
-    const colSpan = showOffered ? 8 : 7;
+    const colSpan = (showOffered ? 8 : 7) + (showStop ? 1 : 0);
 
     return (
       <div className="space-y-4">
@@ -678,6 +858,28 @@ function TasksPageInner() {
               setPageFor(listKind, 0);
             }}
           />
+          {showStop && (
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+              {(['active', 'stopped', 'all'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter((prev) => ({ ...prev, [listKind]: mode }));
+                    setPageFor(listKind, 0);
+                  }}
+                  className={cn(
+                    'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                    statusFilter[listKind] === mode
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {t(`statusFilter.${mode}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="overflow-hidden rounded-lg border border-border">
@@ -722,6 +924,14 @@ function TasksPageInner() {
                 >
                   {t('columns.followup')}
                 </SortableHead>
+                {showStop && (
+                  <SortableHead
+                    direction={dirOf('followup_count')}
+                    onSort={() => handleSortList(listKind, 'followup_count')}
+                  >
+                    {t('columns.followupCount')}
+                  </SortableHead>
+                )}
                 <SortableHead
                   direction={dirOf('testimoni_status')}
                   onSort={() => handleSortList(listKind, 'testimoni_status')}
@@ -762,8 +972,69 @@ function TasksPageInner() {
     );
   }
 
+  function renderUtmCell(raw: string) {
+    const display = resolveUtmDisplay(raw, utmLabels, noUtmLabel);
+    if (!isNumericUtmValue(raw)) return display;
+
+    if (editingUtm?.value === raw) {
+      const saving = savingKeys.has(`utm:${raw}`);
+      return (
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSaveUtmLabel();
+          }}
+        >
+          <Input
+            autoFocus
+            value={editingUtm.draft}
+            disabled={saving}
+            placeholder={t('origins.labelPlaceholder')}
+            onChange={(e) =>
+              setEditingUtm({ value: raw, draft: e.target.value })
+            }
+            className="h-7 w-44 text-xs"
+          />
+          <Button type="submit" size="sm" disabled={saving}>
+            {saving && <Loader2 className="size-3.5 animate-spin" />}
+            {t('origins.saveLabel')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => setEditingUtm(null)}
+          >
+            {t('origins.cancelLabel')}
+          </Button>
+        </form>
+      );
+    }
+
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span title={raw}>{display}</span>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label={t('origins.nameIt')}
+            title={t('origins.nameIt')}
+            onClick={() =>
+              setEditingUtm({ value: raw, draft: utmLabels[raw] ?? '' })
+            }
+            className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+        )}
+      </span>
+    );
+  }
+
   function renderOriginsTab() {
-    const sorted = sortBuyerOriginRows(originRows, originSort);
+    const sorted = sortBuyerOriginRows(originRows, originSort, utmLabels);
     const maxPage = Math.max(0, Math.ceil(sorted.length / pageSize) - 1);
     const currentPage = Math.min(pages.origins, maxPage);
     const pageRows = sorted.slice(
@@ -856,10 +1127,10 @@ function TasksPageInner() {
                     className="border-border hover:bg-muted/50"
                   >
                     <TableCell className="font-medium text-foreground">
-                      {row.campaign}
+                      {renderUtmCell(row.campaign)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {row.content}
+                      {renderUtmCell(row.content)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {row.source}
@@ -894,10 +1165,7 @@ function TasksPageInner() {
   }
 
   function renderTodayTab() {
-    const totalToday =
-      unpaidList.length + followupList.length + testimoniList.length;
-
-    if (totalToday === 0) {
+    if (todayTotal === 0 && !wave.nextWaveDate) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card py-16 text-center">
           <ListChecks className="size-10 text-muted-foreground" />
@@ -913,9 +1181,9 @@ function TasksPageInner() {
       title: string;
       rows: CsContact[];
     }[] = [
-      { key: 'unpaid', title: t('sections.unpaid'), rows: unpaidList },
-      { key: 'followup', title: t('sections.followup'), rows: followupList },
-      { key: 'testimoni', title: t('sections.testimoni'), rows: testimoniList },
+      { key: 'unpaid', title: t('sections.unpaid'), rows: todayUnpaid },
+      { key: 'followup', title: t('sections.followup'), rows: todayFollowup },
+      { key: 'testimoni', title: t('sections.testimoni'), rows: wave.rows },
     ];
 
     return (
@@ -943,7 +1211,11 @@ function TasksPageInner() {
             </div>
             {section.rows.length === 0 ? (
               <p className="rounded-lg border border-border bg-card px-4 py-6 text-center text-xs text-muted-foreground">
-                {t('empty.section')}
+                {section.key === 'testimoni' && wave.nextWaveDate
+                  ? t('waveNext', {
+                      date: formatCalendarDate(wave.nextWaveDate, locale),
+                    })
+                  : t('empty.section')}
               </p>
             ) : (
               renderPreviewTable(section.rows, section.key)
@@ -958,10 +1230,10 @@ function TasksPageInner() {
     {
       id: 'today',
       label: t('tabs.today'),
-      count: unpaidList.length + followupList.length + testimoniList.length,
+      count: todayTotal,
     },
-    { id: 'unpaid', label: t('tabs.unpaid'), count: unpaidList.length },
-    { id: 'followup', label: t('tabs.followup'), count: followupList.length },
+    { id: 'unpaid', label: t('tabs.unpaid'), count: filterByFollowupStatus(unpaidList, 'active').length },
+    { id: 'followup', label: t('tabs.followup'), count: filterByFollowupStatus(followupList, 'active').length },
     {
       id: 'testimoni',
       label: t('tabs.testimoni'),

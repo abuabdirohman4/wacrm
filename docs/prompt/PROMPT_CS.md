@@ -104,3 +104,40 @@ Baris tanpa UTM dikumpulkan sebagai "(tanpa UTM)". Bisa diurutkan per kolom, baw
 
 - Hapus entri `/inbox` dari array nav di `src/components/layout/sidebar.tsx` (halaman tetap ada lewat URL; lencana belum dibaca ikut hilang).
 - Detail kontak (`contact-detail-view.tsx`): tab "Riwayat chat" baca saja, berisi pesan dari `messages` milik percakapan kontak itu (urut waktu, gelembung kiri/kanan menurut arah, tanpa kolom balas). Kosong → "Belum ada chat yang diimpor".
+
+## Putaran 3 — Temuan CS 8 Des (Marketer · CS)
+
+Kolom baru (migrasi `supabase/migrations/067_cs_followup_label.sql`, pemanggil yang menjalankan):
+```sql
+ALTER TABLE contacts
+  ADD COLUMN IF NOT EXISTS followup_count INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS followup_stopped_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS utm_labels (
+  account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  utm_value TEXT NOT NULL,
+  label TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (account_id, utm_value)
+);
+ALTER TABLE utm_labels ENABLE ROW LEVEL SECURITY;
+CREATE POLICY utm_labels_member ON utm_labels FOR ALL
+  USING (account_id IN (SELECT account_id FROM profiles WHERE id = auth.uid()))
+  WITH CHECK (account_id IN (SELECT account_id FROM profiles WHERE id = auth.uid()));
+GRANT SELECT, INSERT, UPDATE, DELETE ON utm_labels TO authenticated;
+```
+Cek dulu pola policy keanggotaan akun yang dipakai tabel lain (mis. `tags` sesudah migrasi 017/047) dan pakai pola yang sama bila berbeda dari contoh di atas.
+
+1. **Tab Hari ini hanya yang jatuh tempo** (konstanta di `src/lib/cs/tasks.ts`: `TESTIMONI_WAVE_SIZE = 3`, `TESTIMONI_WAVE_GAP_DAYS = 2`, `MAX_FOLLOWUPS = 3`):
+   - Belum bayar: hanya yang `followup_stopped_at IS NULL` DAN (`followup_at <= hari ini` ATAU (`followup_at IS NULL` DAN `followup_count = 0`)).
+   - Follow-up: `followup_at <= hari ini`, tanpa yang berhenti.
+   - Minta testimoni = **gelombang aktif**: bila ada kontak dengan `testimoni_status='diminta'` dan `testimoni_at` kurang dari 2 hari lalu, gelombang belum boleh dibuka (tampilkan baris info "Gelombang berikut <tanggal>"). Selain itu tampilkan 3 kandidat terlama saja.
+   - Tab Belum bayar, Follow-up, dan Minta testimoni (penuh) tetap menampilkan semuanya seperti sekarang.
+2. **Berhenti follow-up** (tab Belum bayar dan Follow-up):
+   - Aksi baru "Sudah follow-up": `followup_count + 1`, `followup_at = hari ini + 2 hari`. Bila `followup_count` mencapai `MAX_FOLLOWUPS`, `followup_at = NULL` dan tampil tombol "Berhenti".
+   - Aksi "Berhenti follow-up" mengisi `followup_stopped_at = now()`, `followup_at = NULL`; "Lanjutkan" mengosongkannya.
+   - Kolom baru "Follow-up ke" (`followup_count`/`MAX_FOLLOWUPS`, mis. `2/3`); baris berhenti tampil redup dengan chip "Berhenti". Saringan di toolbar: Aktif (bawaan) / Berhenti / Semua.
+   - Kartu CS di detail kontak ikut menampilkan hitungan dan tombol berhenti/lanjutkan.
+3. **Nama kampanye/iklan di Asal pembeli**: tampilkan `utm_labels.label` bila ada untuk nilai `utm_campaign`/`utm_content`, jika tidak nilai mentahnya. Nilai yang seluruhnya angka diberi ikon pensil; klik membuka input kecil untuk memberi nama (upsert ke `utm_labels`). Pengelompokan tetap memakai nilai mentah.
+4. **Dasbor tanpa Kotak Masuk**: di halaman dasbor, hapus `ReplyQueueCard` dan petak-petak `AttentionRow` yang menaut ke `/inbox`; ganti dengan satu kartu ringkas "Tugas CS hari ini" (jumlah Belum bayar, Follow-up, Testimoni dari fungsi yang sama dengan tab Hari ini + tombol "Buka Tugas CS" ke `/tasks`). Tautan `/inbox` di `activity-feed.tsx` dan `setup-checklist.tsx` dihapus atau diarahkan ke `/contacts`. `failed-messages-dialog.tsx` biarkan.
+
+Tes: perbarui `src/lib/cs/tasks.test.ts` untuk aturan jatuh tempo, gelombang testimoni (ada/tanpa gelombang aktif, batas 2 hari WIB), dan batas 3 follow-up.

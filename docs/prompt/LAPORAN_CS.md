@@ -64,3 +64,18 @@ Rujukan: `docs/prompt/PROMPT_CS.md` (Bagian "Putaran 2 — Sembunyikan Kotak Mas
 
 ### 3. Hal yang Perlu Dijalankan Pemanggil
 - Sesuai batas tugas (tanpa perintah shell), verifikasi `npx tsc --noEmit` dan `npx vitest run` (termasuk `src/i18n/messages.test.ts` dan `src/i18n/icu-safety.test.ts`) diserahkan kepada pemanggil.
+
+## Putaran 3
+
+Berkas diubah: `src/app/(dashboard)/tasks/page.tsx`, `src/components/contacts/contact-cs-card.tsx`, `src/app/(dashboard)/dashboard/page.tsx`, `src/components/dashboard/{attention-row,activity-feed,setup-checklist}.tsx`, `messages/{id,en,es,ko,pt}.json` (namespace CsTasks). Baru: `src/components/dashboard/cs-tasks-card.tsx`. Dihapus: `src/components/dashboard/reply-queue-card.tsx`.
+
+Keputusan:
+- Tab Hari ini diturunkan di klien dari daftar penuh lewat `filterTodayUnpaidContacts`, `filterTodayFollowupContacts`, `buildTestimoniWave` (+ `fetchActiveTestimoniRequests`); kartu dasbor memakai `fetchTodayTasks`.
+- Tombol "Berhenti"/"Lanjutkan" tampil di semua baris Belum bayar/Follow-up (bukan hanya saat mencapai 3); "Sudah follow-up" disembunyikan pada baris berhenti. Berhenti mengosongkan `followup_at`; Lanjutkan hanya mengosongkan `followup_stopped_at`.
+- Hitungan tab Belum bayar/Follow-up memakai kontak aktif saja.
+- AttentionRow: tiga petak `/inbox` dihapus, petak "gagal terkirim" + dialog dipertahankan; prop `now`/`onlineCount` dibuang.
+- Ikon pensil nama UTM hanya tampil bila `canEdit`; label kosong menghapus nama.
+- `whatsapp-health-chip.tsx` masih menaut `/inbox` (di luar spek, tidak disentuh).
+- Teks es/pt/ko memakai bahasa Inggris, kecuali sebagian es/pt.
+
+Belum: tidak ada tes UI; tidak diuji di browser. tsc bersih, vitest src/lib/cs 15 lulus.

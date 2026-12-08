@@ -3043,7 +3043,8 @@
       "orderAt": "Order date",
       "followup": "Follow-up",
       "testimoni": "Testimonial",
-      "actions": "Actions"
+      "actions": "Actions",
+      "followupCount": "Follow-up #"
     },
     "testimoniStatus": {
       "empty": "Empty",
@@ -3061,7 +3062,10 @@
       "followupClear": "Clear",
       "testimoni": "Testimonial",
       "markOffered": "Mark offered",
-      "createOfferedTagHint": "Create tag 'ditawari '<'product>' in Settings"
+      "createOfferedTagHint": "Create tag 'ditawari '<'product>' in Settings",
+      "doneFollowup": "Followed up",
+      "stop": "Detener",
+      "resume": "Reanudar"
     },
     "empty": {
       "today": "No tasks today",
@@ -3077,7 +3081,11 @@
       "followupCleared": "Follow-up date cleared.",
       "testimoniSaved": "Testimonial status updated.",
       "offeredUpdated": "Offered tag updated.",
-      "saveFailed": "Failed to save changes."
+      "saveFailed": "Failed to save changes.",
+      "followupDone": "Follow-up counted.",
+      "followupStopped": "Follow-up stopped.",
+      "followupResumed": "Follow-up resumed.",
+      "labelSaved": "Name saved."
     },
     "origins": {
       "noUtm": "(no UTM)",
@@ -3089,7 +3097,11 @@
         "paid": "Paid",
         "conversion": "Conversion",
         "revenue": "Revenue"
-      }
+      },
+      "labelPlaceholder": "Campaign/ad name",
+      "saveLabel": "Save",
+      "cancelLabel": "Cancel",
+      "nameIt": "Name it"
     },
     "card": {
       "title": "CS",
@@ -3097,7 +3109,22 @@
       "followupLabel": "Follow-up",
       "clearFollowup": "Clear",
       "testimoniLabel": "Testimonial",
-      "adOriginLabel": "Ad origin"
+      "adOriginLabel": "Ad origin",
+      "followupCount": "Follow-up #"
+    },
+    "stoppedChip": "Detenido",
+    "waveNext": "Próxima tanda {date}",
+    "statusFilter": {
+      "active": "Activos",
+      "stopped": "Detenidos",
+      "all": "Todos"
+    },
+    "dashboard": {
+      "title": "Tareas de CS de hoy",
+      "unpaid": "Sin pagar",
+      "followup": "Seguimiento",
+      "testimoni": "Pedir testimonio",
+      "open": "Abrir Tareas CS"
     }
   }
 }

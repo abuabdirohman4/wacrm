@@ -7,6 +7,10 @@ export const STAGE_TAG_REGEX = /^([1-5]) /;
 export const OFFERED_TAG_PREFIX = 'ditawari ';
 export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+export const TESTIMONI_WAVE_SIZE = 3;
+export const TESTIMONI_WAVE_GAP_DAYS = 2;
+export const MAX_FOLLOWUPS = 3;
+
 export const TESTIMONI_STATUSES: readonly TestimoniStatus[] = [
   'diminta',
   'membalas',
@@ -24,6 +28,19 @@ type RawCsContact = Omit<Contact, 'tags'> & {
 
 export const CS_CONTACT_SELECT = '*, contact_tags(tags(*))';
 
+export type FollowupStatusFilter = 'active' | 'stopped' | 'all';
+
+export interface TestimoniWaveResult {
+  rows: CsContact[];
+  nextWaveDate: string | null;
+}
+
+export interface TodayCsTasksData {
+  unpaid: CsContact[];
+  followup: CsContact[];
+  testimoniWave: TestimoniWaveResult;
+}
+
 export type TaskSortColumn =
   | 'name'
   | 'phone'
@@ -31,6 +48,7 @@ export type TaskSortColumn =
   | 'offered'
   | 'order_at'
   | 'followup_at'
+  | 'followup_count'
   | 'testimoni_status';
 
 export interface TaskSort {
@@ -151,6 +169,20 @@ export function getTestimoniCutoffIso(now: Date = new Date()): string {
   return `${getTestimoniCutoffDateWib(now)}T23:59:59.999+07:00`;
 }
 
+/** Tanggal batas `hari ini (WIB) - TESTIMONI_WAVE_GAP_DAYS`, format `YYYY-MM-DD`. */
+export function getTestimoniWaveCutoffDateWib(now: Date = new Date()): string {
+  return addDaysWibDate(-TESTIMONI_WAVE_GAP_DAYS, now);
+}
+
+/**
+ * Batas akhir hari `hari ini (WIB) - 2 hari` dalam format ISO ber-offset WIB.
+ * Permintaan testimoni (`testimoni_status = 'diminta'`) dengan `testimoni_at`
+ * sesudah batas ini masih berusia kurang dari 2 hari kalender WIB.
+ */
+export function getTestimoniWaveCutoffIso(now: Date = new Date()): string {
+  return `${getTestimoniWaveCutoffDateWib(now)}T23:59:59.999+07:00`;
+}
+
 export function isFollowupDue(
   followupAt: string | null | undefined,
   now: Date = new Date()
@@ -161,6 +193,77 @@ export function isFollowupDue(
   return datePart <= getTodayWibDate(now);
 }
 
+export function isFollowupStopped(
+  contact: Pick<Contact, 'followup_stopped_at'>
+): boolean {
+  return Boolean(contact.followup_stopped_at);
+}
+
+export function filterByFollowupStatus<
+  T extends Pick<Contact, 'followup_stopped_at'>,
+>(contacts: readonly T[], mode: FollowupStatusFilter): T[] {
+  if (mode === 'active') {
+    return contacts.filter((c) => !isFollowupStopped(c));
+  }
+  if (mode === 'stopped') {
+    return contacts.filter((c) => isFollowupStopped(c));
+  }
+  return [...contacts];
+}
+
+/**
+ * Aturan jatuh tempo Belum bayar di tab Hari ini:
+ * `followup_stopped_at IS NULL` DAN (`followup_at <= hari ini` ATAU (`followup_at IS NULL` DAN `followup_count = 0`)).
+ */
+export function isUnpaidDueToday(
+  contact: Pick<Contact, 'followup_at' | 'followup_count' | 'followup_stopped_at'>,
+  now: Date = new Date()
+): boolean {
+  if (contact.followup_stopped_at) return false;
+  if (isFollowupDue(contact.followup_at, now)) return true;
+  return !contact.followup_at && (contact.followup_count ?? 0) === 0;
+}
+
+/**
+ * Aturan jatuh tempo Follow-up di tab Hari ini:
+ * `followup_at <= hari ini` (WIB), tanpa yang berhenti.
+ */
+export function isFollowupDueToday(
+  contact: Pick<Contact, 'followup_at' | 'followup_stopped_at'>,
+  now: Date = new Date()
+): boolean {
+  return !contact.followup_stopped_at && isFollowupDue(contact.followup_at, now);
+}
+
+/**
+ * Menghitung langkah berikutnya saat tombol "Sudah follow-up" diklik:
+ * `followup_count + 1`, `followup_at = hari ini + 2 hari`. Bila `followup_count`
+ * mencapai `MAX_FOLLOWUPS`, `followup_at = NULL`.
+ */
+export function computeNextFollowup(
+  currentCount: number | null | undefined,
+  now: Date = new Date()
+): {
+  followup_count: number;
+  followup_at: string | null;
+  reachedMax: boolean;
+} {
+  const base = Math.max(0, Math.trunc(Number(currentCount) || 0));
+  const nextCount = base + 1;
+  if (nextCount >= MAX_FOLLOWUPS) {
+    return {
+      followup_count: nextCount,
+      followup_at: null,
+      reachedMax: true,
+    };
+  }
+  return {
+    followup_count: nextCount,
+    followup_at: addDaysWibDate(2, now),
+    reachedMax: false,
+  };
+}
+
 export function isTestimoniOrderDue(
   orderAt: string | null | undefined,
   now: Date = new Date()
@@ -169,6 +272,36 @@ export function isTestimoniOrderDue(
   const orderMs = Date.parse(orderAt);
   if (Number.isNaN(orderMs)) return false;
   return orderMs <= Date.parse(getTestimoniCutoffIso(now));
+}
+
+/**
+ * Memeriksa apakah ada gelombang testimoni aktif (`testimoni_status = 'diminta'`
+ * dengan `testimoni_at` kurang dari 2 hari kalender WIB lalu). Mengembalikan
+ * tanggal pembukaan gelombang berikut (`YYYY-MM-DD` WIB), atau `null` bila
+ * gelombang boleh dibuka sekarang.
+ */
+export function getNextTestimoniWaveDate(
+  requestedContacts: readonly Pick<Contact, 'testimoni_status' | 'testimoni_at'>[],
+  now: Date = new Date()
+): string | null {
+  const todayWib = getTodayWibDate(now);
+  let latestUnlockDate: string | null = null;
+
+  for (const contact of requestedContacts) {
+    if (contact.testimoni_status !== 'diminta' || !contact.testimoni_at) {
+      continue;
+    }
+    const ms = Date.parse(contact.testimoni_at);
+    if (Number.isNaN(ms)) continue;
+    const unlockDate = addDaysWibDate(TESTIMONI_WAVE_GAP_DAYS, new Date(ms));
+    if (unlockDate > todayWib) {
+      if (!latestUnlockDate || unlockDate > latestUnlockDate) {
+        latestUnlockDate = unlockDate;
+      }
+    }
+  }
+
+  return latestUnlockDate;
 }
 
 export function normalizeWaDigits(phone: string | null | undefined): string {
@@ -189,6 +322,23 @@ export function formatRupiah(amount: number | null | undefined): string {
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return `${sign}Rp ${digits}`;
+}
+
+/** Mengenali nilai UTM yang seluruhnya angka (ID kampanye/iklan). */
+export function isNumericUtmValue(value: string | null | undefined): boolean {
+  const trimmed = (value ?? '').trim();
+  return trimmed.length > 0 && /^\d+$/.test(trimmed);
+}
+
+/** Mengambil label tampilan UTM bila ada di `utm_labels`, atau nilai mentahnya. */
+export function resolveUtmDisplay(
+  rawValue: string,
+  labels: Readonly<Record<string, string>>,
+  noUtmLabel?: string
+): string {
+  if (noUtmLabel && rawValue === noUtmLabel) return rawValue;
+  const custom = labels[rawValue]?.trim();
+  return custom || rawValue;
 }
 
 export function normalizeCsContacts(rows: readonly RawCsContact[]): CsContact[] {
@@ -241,12 +391,36 @@ export function filterUnpaidContacts(
     });
 }
 
+export function filterTodayUnpaidContacts(
+  contacts: readonly CsContact[],
+  now: Date = new Date()
+): CsContact[] {
+  return filterUnpaidContacts(contacts).filter((c) => isUnpaidDueToday(c, now));
+}
+
 export function filterFollowupContacts(
   contacts: readonly CsContact[],
   now: Date = new Date()
 ): CsContact[] {
   return contacts
-    .filter((c) => isFollowupDue(c.followup_at, now))
+    .filter(
+      (c) =>
+        isFollowupDue(c.followup_at, now) ||
+        Boolean(c.followup_stopped_at) ||
+        (!c.followup_at && (c.followup_count ?? 0) >= MAX_FOLLOWUPS)
+    )
+    .sort((a, b) => {
+      const cmp = compareNullableIsoAsc(a.followup_at, b.followup_at);
+      return cmp !== 0 ? cmp : compareNullableIsoAsc(a.created_at, b.created_at);
+    });
+}
+
+export function filterTodayFollowupContacts(
+  contacts: readonly CsContact[],
+  now: Date = new Date()
+): CsContact[] {
+  return contacts
+    .filter((c) => isFollowupDueToday(c, now))
     .sort((a, b) => {
       const cmp = compareNullableIsoAsc(a.followup_at, b.followup_at);
       return cmp !== 0 ? cmp : compareNullableIsoAsc(a.created_at, b.created_at);
@@ -268,6 +442,42 @@ export function filterTestimoniContacts(
       const cmp = compareNullableIsoAsc(a.order_at, b.order_at);
       return cmp !== 0 ? cmp : compareNullableIsoAsc(a.created_at, b.created_at);
     });
+}
+
+export function buildTestimoniWave(
+  candidates: readonly CsContact[],
+  requestedContacts: readonly Pick<Contact, 'testimoni_status' | 'testimoni_at'>[],
+  now: Date = new Date()
+): TestimoniWaveResult {
+  const sortedCandidates = filterTestimoniContacts(candidates, now);
+  const nextWaveDate = getNextTestimoniWaveDate(requestedContacts, now);
+  if (nextWaveDate) {
+    return { rows: [], nextWaveDate };
+  }
+  return {
+    rows: sortedCandidates.slice(0, TESTIMONI_WAVE_SIZE),
+    nextWaveDate: null,
+  };
+}
+
+export function buildTodayTasks(
+  input: {
+    unpaid: readonly CsContact[];
+    followup: readonly CsContact[];
+    testimoni: readonly CsContact[];
+    activeRequests: readonly Pick<Contact, 'testimoni_status' | 'testimoni_at'>[];
+  },
+  now: Date = new Date()
+): TodayCsTasksData {
+  return {
+    unpaid: filterTodayUnpaidContacts(input.unpaid, now),
+    followup: filterTodayFollowupContacts(input.followup, now),
+    testimoniWave: buildTestimoniWave(
+      input.testimoni,
+      input.activeRequests,
+      now
+    ),
+  };
 }
 
 export function filterProspectContacts(
@@ -351,6 +561,12 @@ export function sortCsContacts(
           ? compareNullableIsoAsc(a.followup_at, b.followup_at)
           : compareNullableIsoDesc(a.followup_at, b.followup_at);
         return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+      }
+      case 'followup_count': {
+        const ca = a.followup_count ?? 0;
+        const cb = b.followup_count ?? 0;
+        const cmp = ca - cb;
+        return cmp !== 0 ? cmp * dir : a.id.localeCompare(b.id);
       }
       case 'testimoni_status': {
         const ta = a.testimoni_status ?? '';
@@ -448,17 +664,22 @@ export function nextOriginSort(
 
 export function sortBuyerOriginRows(
   rows: readonly BuyerOriginRow[],
-  sort: OriginSort
+  sort: OriginSort,
+  labels: Readonly<Record<string, string>> = {}
 ): BuyerOriginRow[] {
   const dir = sort.ascending ? 1 : -1;
   return [...rows].sort((a, b) => {
     let cmp = 0;
     switch (sort.column) {
       case 'campaign':
-        cmp = a.campaign.localeCompare(b.campaign);
+        cmp = resolveUtmDisplay(a.campaign, labels).localeCompare(
+          resolveUtmDisplay(b.campaign, labels)
+        );
         break;
       case 'content':
-        cmp = a.content.localeCompare(b.content);
+        cmp = resolveUtmDisplay(a.content, labels).localeCompare(
+          resolveUtmDisplay(b.content, labels)
+        );
         break;
       case 'source':
         cmp = a.source.localeCompare(b.source);
@@ -590,7 +811,10 @@ export async function fetchUnpaidTasks(
   return filterUnpaidContacts(contacts);
 }
 
-/** Daftar 2: Follow-up — `followup_at <= hari ini` (WIB); `followup_at` terlama dulu. */
+/**
+ * Daftar 2: Follow-up — `followup_at <= hari ini` (WIB), beserta kontak yang
+ * dihentikan / mencapai batas follow-up untuk saringan tab penuh.
+ */
 export async function fetchFollowupTasks(
   supabase: SupabaseClient,
   accountId: string,
@@ -601,8 +825,9 @@ export async function fetchFollowupTasks(
     .from('contacts')
     .select(CS_CONTACT_SELECT)
     .eq('account_id', accountId)
-    .not('followup_at', 'is', null)
-    .lte('followup_at', todayWib)
+    .or(
+      `followup_at.lte.${todayWib},followup_stopped_at.not.is.null,and(followup_at.is.null,followup_count.gte.${MAX_FOLLOWUPS})`
+    )
     .order('followup_at', { ascending: true, nullsFirst: false });
 
   if (error) throw error;
@@ -628,6 +853,50 @@ export async function fetchTestimoniTasks(
     orderBy: { column: 'order_at', ascending: true },
   });
   return filterTestimoniContacts(contacts, now);
+}
+
+/**
+ * Mengambil kontak yang sudah diminta testimoni (`testimoni_status = 'diminta'`)
+ * dalam jendela < 2 hari WIB untuk menentukan status gelombang aktif.
+ */
+export async function fetchActiveTestimoniRequests(
+  supabase: SupabaseClient,
+  accountId: string,
+  now: Date = new Date()
+): Promise<Pick<Contact, 'testimoni_status' | 'testimoni_at'>[]> {
+  const waveCutoffIso = getTestimoniWaveCutoffIso(now);
+  const { data, error } = await supabase
+    .from('contacts')
+    .select('testimoni_status, testimoni_at')
+    .eq('account_id', accountId)
+    .eq('testimoni_status', 'diminta')
+    .not('testimoni_at', 'is', null)
+    .gt('testimoni_at', waveCutoffIso);
+
+  if (error) throw error;
+  return (data ?? []) as Pick<Contact, 'testimoni_status' | 'testimoni_at'>[];
+}
+
+/**
+ * Gabungan tugas CS yang jatuh tempo hari ini — dipakai bersama oleh tab
+ * "Hari ini" di `/tasks` dan kartu ringkas "Tugas CS hari ini" di `/dashboard`.
+ */
+export async function fetchTodayTasks(
+  supabase: SupabaseClient,
+  accountId: string,
+  now: Date = new Date()
+): Promise<TodayCsTasksData> {
+  const [unpaid, followup, testimoni, activeRequests] = await Promise.all([
+    fetchUnpaidTasks(supabase, accountId),
+    fetchFollowupTasks(supabase, accountId, now),
+    fetchTestimoniTasks(supabase, accountId, now),
+    fetchActiveTestimoniRequests(supabase, accountId, now),
+  ]);
+
+  return buildTodayTasks(
+    { unpaid, followup, testimoni, activeRequests },
+    now
+  );
 }
 
 /** Daftar 4: Calon pembeli — bertag tahap 5; `order_at` terbaru dulu. */
@@ -665,4 +934,64 @@ export async function fetchBuyerOriginReport(
     buildBuyerOriginReport(contacts, noUtmLabel),
     DEFAULT_ORIGIN_SORT
   );
+}
+
+/** Mengambil pemetaan `utm_value -> label` milik akun dari tabel `utm_labels`. */
+export async function fetchUtmLabels(
+  supabase: SupabaseClient,
+  accountId: string
+): Promise<Record<string, string>> {
+  const { data, error } = await supabase
+    .from('utm_labels')
+    .select('utm_value, label')
+    .eq('account_id', accountId);
+
+  if (error) {
+    // Tetap aman bila halaman dibuka sebelum migrasi 067 dijalankan.
+    if (error.code === '42P01' || error.code === 'PGRST205') {
+      return {};
+    }
+    throw error;
+  }
+
+  const map: Record<string, string> = {};
+  for (const row of (data ?? []) as { utm_value: string; label: string }[]) {
+    if (row.utm_value && row.label) {
+      map[row.utm_value] = row.label;
+    }
+  }
+  return map;
+}
+
+/** Upsert (atau hapus bila dikosongkan) label untuk suatu `utm_value`. */
+export async function saveUtmLabel(
+  supabase: SupabaseClient,
+  accountId: string,
+  utmValue: string,
+  label: string
+): Promise<void> {
+  const trimmedValue = utmValue.trim();
+  const trimmedLabel = label.trim();
+  if (!trimmedValue) return;
+
+  if (!trimmedLabel) {
+    const { error } = await supabase
+      .from('utm_labels')
+      .delete()
+      .eq('account_id', accountId)
+      .eq('utm_value', trimmedValue);
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await supabase.from('utm_labels').upsert(
+    {
+      account_id: accountId,
+      utm_value: trimmedValue,
+      label: trimmedLabel,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'account_id,utm_value' }
+  );
+  if (error) throw error;
 }
